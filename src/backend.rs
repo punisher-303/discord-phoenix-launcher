@@ -3522,3 +3522,356 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 }
+// ---------------------------------------------------------------------------
+// Launcher self-update: check GitHub Releases, auto-download, verify, restart
+// ---------------------------------------------------------------------------
+/// GitHub "owner/repo" that publishes launcher releases. Change this if your
+/// repository name is different.
+pub const LAUNCHER_REPO: &str = "punisher-303/discord-phoenix-launcher";
+/// Version of the running launcher, taken from Cargo.toml.
+pub const LAUNCHER_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum UpdateEvent {
+    /// A newer launcher version exists; the download starts now.
+    Downloading { version: String },
+    /// Download progress from 0.0 to 1.0.
+    Progress { fraction: f32 },
+    /// Download finished and the checksum matched; restart can apply it.
+    Ready { version: String },
+    /// The update attempt stopped; the update strip hides again.
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct LauncherRelease {
+    version: String,
+    asset_name: String,
+    asset_url: String,
+    asset_size: u64,
+    sums_url: String,
+}
+
+/// Release file name for the running platform.
+pub fn launcher_asset_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        return "Discord Phoenix Launcher-windows-x64.exe";
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return if cfg!(target_arch = "aarch64") {
+            "Discord Phoenix Launcher-macos-arm64"
+        } else {
+            "Discord Phoenix Launcher-macos-x64"
+        };
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        return "Discord Phoenix Launcher-linux-x64";
+    }
+    #[allow(unreachable_code)]
+    "Discord Phoenix Launcher"
+}
+
+fn update_api_url() -> String {
+    if let Ok(url) = std::env::var("PHOENIX_LAUNCHER_UPDATE_API") {
+        let url = url.trim().to_owned();
+        if !url.is_empty() {
+            return url;
+        }
+    }
+    format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest")
+}
+
+fn is_launcher_release_url(url: &str, repo: &str) -> bool {
+    let prefix = format!("https://github.com/{repo}/releases/download/");
+    // 127.0.0.1 is allowed only for local tests with the override below.
+    url.starts_with(&prefix) || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost")
+}
+
+fn parse_launcher_release(
+    json: &str,
+    asset_name: &str,
+    repo: &str,
+) -> Result<LauncherRelease, String> {
+    let root: Value =
+        serde_json::from_str(json).map_err(|e| format!("launcher release is not valid JSON: {e}"))?;
+    let tag = root
+        .get("tag_name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "launcher release has no tag_name".to_string())?;
+    let version = tag
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .to_string();
+    if version.is_empty() || parse_dotted_version(&version).is_empty() {
+        return Err(format!("launcher release tag is not a version: {tag}"));
+    }
+    let assets = root
+        .get("assets")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "launcher release has no assets".to_string())?;
+    let mut asset_url = None;
+    let mut asset_size = 0u64;
+    let mut sums_url = None;
+    for asset in assets {
+        let Some(name) = asset.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(url) = asset.get("browser_download_url").and_then(Value::as_str) else {
+            continue;
+        };
+        if name == asset_name {
+            if !is_launcher_release_url(url, repo) {
+                return Err(format!("launcher asset URL is not from GitHub releases: {url}"));
+            }
+            asset_url = Some(url.to_string());
+            asset_size = asset.get("size").and_then(Value::as_u64).unwrap_or(0);
+        } else if name == "SHA256SUMS.txt" {
+            if !is_launcher_release_url(url, repo) {
+                return Err(format!("checksum URL is not from GitHub releases: {url}"));
+            }
+            sums_url = Some(url.to_string());
+        }
+    }
+    let asset_url = asset_url.ok_or_else(|| format!("launcher release has no {asset_name} file"))?;
+    if asset_size == 0 {
+        return Err("launcher release asset has no size".to_string());
+    }
+    let sums_url = sums_url.ok_or_else(|| "launcher release has no SHA256SUMS.txt".to_string())?;
+    Ok(LauncherRelease {
+        version,
+        asset_name: asset_name.to_string(),
+        asset_url,
+        asset_size,
+        sums_url,
+    })
+}
+
+fn checksum_for_file(sums_text: &str, file_name: &str) -> Option<String> {
+    for line in sums_text.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(digest) = parts.next() else { continue };
+        let rest: Vec<&str> = parts.collect();
+        let name = rest.join(" ");
+        let name = name.trim_start_matches('*').trim();
+        if name == file_name
+            && digest.len() == 64
+            && digest.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Some(digest.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+/// Check the latest release and, when it is newer than this build, download
+/// and verify it into `<exe folder>/update/`. Progress and completion are
+/// reported through `emit`. Returns `Ok(())` when no update is available.
+pub fn check_and_download_launcher_update(
+    emit: &dyn Fn(UpdateEvent),
+) -> Result<(), String> {
+    let api = update_api_url();
+    let repo = LAUNCHER_REPO;
+    let text = fetch_manifest(&api)?;
+    let release = parse_launcher_release(&text, launcher_asset_name(), repo)?;
+    let current = parse_dotted_version(LAUNCHER_VERSION);
+    let latest = parse_dotted_version(&release.version);
+    if current.is_empty() || compare_versions(&latest, &current) != Ordering::Greater {
+        return Ok(());
+    }
+
+    emit(UpdateEvent::Downloading {
+        version: release.version.clone(),
+    });
+
+    let sums_text = fetch_manifest(&release.sums_url)?;
+    let expected = checksum_for_file(&sums_text, &release.asset_name)
+        .ok_or_else(|| "update SHA256SUMS.txt has no entry for the launcher file".to_string())?;
+
+    let exe = std::env::current_exe()
+        .map_err(|e| format!("update failed: cannot locate the launcher: {e}"))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| "update failed: cannot locate the launcher folder".to_string())?
+        .to_path_buf();
+    let update_dir = dir.join("update");
+    fs::create_dir_all(&update_dir)
+        .map_err(|e| format!("update failed: cannot create update folder: {e}"))?;
+    let part = update_dir.join(format!("{}.part", release.asset_name));
+    let final_path = update_dir.join(&release.asset_name);
+    remove_file_if_present(&part);
+
+    let asset_url = release.asset_url.replace(' ', "%20");
+    let mut last_emit = -1.0f32;
+    let receipt = download_to_file(&asset_url, &part, release.asset_size, &mut |frac| {
+        if (frac - last_emit).abs() >= 0.01 || frac >= 1.0 {
+            last_emit = frac;
+            emit(UpdateEvent::Progress { fraction: frac });
+        }
+    })
+    .map_err(|e| format!("update failed: {e}"))?;
+
+    if receipt.size != release.asset_size {
+        remove_file_if_present(&part);
+        return Err(format!(
+            "update failed: received {} bytes, expected {}",
+            receipt.size, release.asset_size
+        ));
+    }
+    if !receipt.sha256.eq_ignore_ascii_case(&expected) {
+        remove_file_if_present(&part);
+        return Err("update failed: checksum mismatch".to_string());
+    }
+    remove_file_if_present(&final_path);
+    fs::rename(&part, &final_path)
+        .map_err(|e| format!("update failed: cannot finish download: {e}"))?;
+    emit(UpdateEvent::Progress { fraction: 1.0 });
+    emit(UpdateEvent::Ready {
+        version: release.version,
+    });
+    Ok(())
+}
+
+/// Replace the running launcher with the downloaded file and start it again.
+/// On Windows a small hidden script waits for this process to exit, swaps the
+/// files, and starts the new build. The caller should exit right after this
+/// returns `Ok(())`.
+pub fn apply_launcher_update_and_restart() -> Result<(), String> {
+    let exe = std::env::current_exe()
+        .map_err(|e| format!("cannot locate the launcher: {e}"))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| "cannot locate the launcher folder".to_string())?
+        .to_path_buf();
+    let new_path = dir.join("update").join(launcher_asset_name());
+    if !new_path.is_file() {
+        return Err("no downloaded update found".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+        let old_path = dir.join(format!("{}.old", launcher_asset_name()));
+        let script = dir.join("update").join("apply-update.cmd");
+        let pid = std::process::id();
+        let body = format!(
+            "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\nif not errorlevel 1 (\r\n  ping -n 2 127.0.0.1 >nul\r\n  goto wait\r\n)\r\nif exist \"{old}\" del /F /Q \"{old}\" >nul 2>&1\r\nmove /Y \"{cur}\" \"{old}\" >nul\r\nmove /Y \"{new}\" \"{cur}\" >nul\r\nif not exist \"{cur}\" if exist \"{old}\" move /Y \"{old}\" \"{cur}\" >nul\r\nstart \"\" \"{cur}\"\r\nexit /b\r\n",
+            pid = pid,
+            old = old_path.display(),
+            cur = exe.display(),
+            new = new_path.display()
+        );
+        fs::write(&script, body).map_err(|e| format!("cannot write update script: {e}"))?;
+        let script_arg = script.to_string_lossy().into_owned();
+        Command::new("cmd")
+            .args(["/C", &script_arg])
+            .creation_flags(0x0800_0000)
+            .spawn()
+            .map_err(|e| format!("cannot start the update script: {e}"))?;
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&new_path, fs::Permissions::from_mode(0o755));
+        fs::rename(&new_path, &exe).map_err(|e| format!("cannot replace the launcher: {e}"))?;
+        std::process::Command::new(&exe)
+            .spawn()
+            .map_err(|e| format!("cannot start the updated launcher: {e}"))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+
+    const SAMPLE_RELEASE: &str = r#"{
+      "tag_name": "v0.2.0",
+      "assets": [
+        {"name": "Discord Phoenix Launcher-windows-x64.exe",
+         "browser_download_url": "https://github.com/punisher-303/discord-phoenix-launcher/releases/download/v0.2.0/Discord%20Phoenix%20Launcher-windows-x64.exe",
+         "size": 12345},
+        {"name": "SHA256SUMS.txt",
+         "browser_download_url": "https://github.com/punisher-303/discord-phoenix-launcher/releases/download/v0.2.0/SHA256SUMS.txt",
+         "size": 200}
+      ]
+    }"#;
+
+    #[test]
+    fn parses_release_for_platform_asset() {
+        let release = parse_launcher_release(
+            SAMPLE_RELEASE,
+            "Discord Phoenix Launcher-windows-x64.exe",
+            "punisher-303/discord-phoenix-launcher",
+        )
+        .unwrap();
+        assert_eq!(release.version, "0.2.0");
+        assert_eq!(release.asset_size, 12345);
+        assert!(release.asset_url.starts_with("https://github.com/"));
+        assert!(release.sums_url.ends_with("SHA256SUMS.txt"));
+    }
+
+    #[test]
+    fn rejects_release_without_matching_asset() {
+        let err = parse_launcher_release(
+            SAMPLE_RELEASE,
+            "Discord Phoenix Launcher-linux-x64",
+            "punisher-303/discord-phoenix-launcher",
+        )
+        .unwrap_err();
+        assert!(err.contains("no Discord Phoenix Launcher-linux-x64"));
+    }
+
+    #[test]
+    fn rejects_foreign_download_host() {
+        let json = r#"{
+          "tag_name": "v0.2.0",
+          "assets": [
+            {"name": "Discord Phoenix Launcher-windows-x64.exe",
+             "browser_download_url": "https://evil.example/file.exe",
+             "size": 10},
+            {"name": "SHA256SUMS.txt",
+             "browser_download_url": "https://github.com/punisher-303/discord-phoenix-launcher/releases/download/v0.2.0/SHA256SUMS.txt",
+             "size": 200}
+          ]
+        }"#;
+        assert!(parse_launcher_release(
+            json,
+            "Discord Phoenix Launcher-windows-x64.exe",
+            "punisher-303/discord-phoenix-launcher"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn reads_checksum_line() {
+        let sums = "abc\n0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  Discord Phoenix Launcher-windows-x64.exe\n";
+        let digest = checksum_for_file(sums, "Discord Phoenix Launcher-windows-x64.exe").unwrap();
+        assert_eq!(digest.len(), 64);
+        assert!(checksum_for_file(sums, "other.exe").is_none());
+    }
+
+    #[test]
+    fn version_compare_accepts_newer_release() {
+        assert_eq!(parse_dotted_version("0.2.0"), vec![0, 2, 0]);
+        assert_eq!(
+            compare_versions(&parse_dotted_version("0.2.0"), &parse_dotted_version("0.1.1")),
+            Ordering::Greater
+        );
+        assert_eq!(
+            compare_versions(&parse_dotted_version("0.1.1"), &parse_dotted_version("0.1.1")),
+            Ordering::Equal
+        );
+    }
+
+    #[test]
+    fn platform_asset_name_has_app_name() {
+        assert!(launcher_asset_name().starts_with("Discord Phoenix Launcher-"));
+    }
+}
+

@@ -19,7 +19,7 @@ use gpui_kit::component::{Icon, IconName, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use backend::{Env, Gate, OpOutcome, Status};
+use backend::{Env, Gate, OpOutcome, Status, UpdateEvent};
 
 #[cfg(target_os = "windows")]
 use windows_sys::core::BOOL;
@@ -224,6 +224,7 @@ enum Event {
     Progress { fraction: f32, text: String },
     Done,
     Notice { text: String, level: NoticeLevel },
+    Update(UpdateEvent),
 }
 
 fn running_pids(status: &Status, mode: Mode) -> Vec<u32> {
@@ -706,6 +707,14 @@ struct Notice {
     until: f64,
 }
 
+/// Launcher self-update state shown in the update strip.
+#[derive(Clone, PartialEq)]
+enum UpdateState {
+    Idle,
+    Downloading { version: String, fraction: f32 },
+    Ready { version: String },
+}
+
 struct LogEntry {
     time: String,
     text: String,
@@ -742,6 +751,7 @@ struct PhoenixLauncherApp {
     launch_down: bool,
     discord_hovered: bool,
     discord_down: bool,
+    update_state: UpdateState,
     preferred_mode: Option<Mode>,
     switch_hover_half: Option<Mode>,
     log_scroll: ScrollHandle,
@@ -750,6 +760,7 @@ struct PhoenixLauncherApp {
     launch_hover_tween: Tween,
     discord_hover_tween: Tween,
     progress_tween: Tween,
+    update_tween: Tween,
 }
 
 fn placeholder_status() -> Status {
@@ -780,6 +791,26 @@ impl PhoenixLauncherApp {
             let env = env.clone();
             std::thread::spawn(move || worker_loop(env, cmd_rx, ev_tx));
         }
+        {
+            // Check for a launcher update shortly after start, download it in
+            // the background, and report progress through the event channel.
+            let update_tx = ui_ev_tx.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1200));
+                let emit_update = |ev: UpdateEvent| {
+                    let _ = update_tx.send(Event::Update(ev));
+                };
+                if let Err(err) = backend::check_and_download_launcher_update(&emit_update) {
+                    if err.starts_with("update ") {
+                        let _ = update_tx.send(Event::Log(
+                            LogTag::Err,
+                            format!("Launcher update failed: {err}"),
+                        ));
+                        let _ = update_tx.send(Event::Update(UpdateEvent::Failed));
+                    }
+                }
+            });
+        }
 
         let app = Self {
             status: placeholder_status(),
@@ -799,6 +830,7 @@ impl PhoenixLauncherApp {
             launch_down: false,
             discord_hovered: false,
             discord_down: false,
+            update_state: UpdateState::Idle,
             preferred_mode: None,
             switch_hover_half: None,
             log_scroll: ScrollHandle::new(),
@@ -807,6 +839,7 @@ impl PhoenixLauncherApp {
             launch_hover_tween: Tween::default(),
             discord_hover_tween: Tween::default(),
             progress_tween: Tween::default(),
+            update_tween: Tween::default(),
         };
 
         let pump = cx.spawn(async move |this, cx| {
@@ -885,6 +918,40 @@ impl PhoenixLauncherApp {
                                 until: now + 5.0,
                             });
                         }
+                        Event::Update(ev) => match ev {
+                            UpdateEvent::Downloading { version } => {
+                                self.update_state = UpdateState::Downloading {
+                                    version: version.clone(),
+                                    fraction: 0.0,
+                                };
+                                self.update_tween.snap(0.0);
+                                self.push_log(
+                                    LogTag::Action,
+                                    format!("Launcher update {version} found — downloading"),
+                                );
+                            }
+                            UpdateEvent::Progress { fraction } => {
+                                if let UpdateState::Downloading { fraction: f, .. } =
+                                    &mut self.update_state
+                                {
+                                    *f = fraction;
+                                }
+                                self.update_tween.retarget(fraction, now, 0.2);
+                            }
+                            UpdateEvent::Ready { version } => {
+                                self.update_state = UpdateState::Ready {
+                                    version: version.clone(),
+                                };
+                                self.update_tween.retarget(1.0, now, 0.2);
+                                self.push_log(
+                                    LogTag::Ok,
+                                    format!("Launcher update {version} ready — press Restart"),
+                                );
+                            }
+                            UpdateEvent::Failed => {
+                                self.update_state = UpdateState::Idle;
+                            }
+                        },
                     }
                 }
                 Err(TryRecvError::Empty) => break,
@@ -1133,6 +1200,7 @@ impl PhoenixLauncherApp {
             &mut self.launch_hover_tween,
             &mut self.discord_hover_tween,
             &mut self.progress_tween,
+            &mut self.update_tween,
         ];
         let mut animating = false;
         for tween in tweens {
@@ -2266,8 +2334,142 @@ impl PhoenixLauncherApp {
             .child(self.render_header())
             .child(self.render_selector(cx))
             .child(self.render_command(now, cx))
+            .children(self.render_update_strip(cx))
             .child(self.render_activity())
             .child(self.render_footer(cx))
+    }
+
+    // -----------------------------------------------------------------------
+    // Update strip: download progress bar, then a Restart button when ready
+    // -----------------------------------------------------------------------
+    fn render_update_strip(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (version, fraction, ready) = match &self.update_state {
+            UpdateState::Idle => return None,
+            UpdateState::Downloading { version, fraction } => (version.clone(), *fraction, false),
+            UpdateState::Ready { version } => (version.clone(), 1.0, true),
+        };
+        let smooth = self.update_tween.value.clamp(0.0, 1.0);
+        let shell = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                window.paint_quad(fill(bounds, c(PANEL)).corner_radii(Corners::all(px(4.))));
+                paint_outline(window, bounds, 4.0, ca(ACCENT, if ready { 200 } else { 120 }));
+                let left = bounds.origin.x.as_f32();
+                let top = bounds.origin.y.as_f32();
+                let w = bounds.size.width.as_f32();
+                let h = bounds.size.height.as_f32();
+                let tx = left + 12.0;
+                let tw = (w - 24.0).max(0.0);
+                let ty = top + h - 10.0;
+                let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(3.0)));
+                window.paint_quad(fill(track, c(0x23303F)).corner_radii(Corners::all(px(1.5))));
+                let fw = if smooth > 0.0 {
+                    (tw * smooth).max(3.0).min(tw)
+                } else {
+                    0.0
+                };
+                if fw > 0.0 {
+                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(3.0)));
+                    window.paint_quad(fill(bar, c(ACCENT)).corner_radii(Corners::all(px(1.5))));
+                }
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        let pct = (fraction * 100.0).round().clamp(0.0, 100.0) as u32;
+        let title = if ready {
+            format!("LAUNCHER UPDATE {version} READY")
+        } else {
+            format!("DOWNLOADING LAUNCHER UPDATE {version}")
+        };
+        let subtitle = if ready {
+            "Verified. Restart to finish.".to_owned()
+        } else {
+            format!("{pct}% complete")
+        };
+
+        let restart = div()
+            .id("update_restart")
+            .h(px(30.))
+            .px(px(14.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(4.))
+            .bg(c(ACCENT))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(ACCENT_HOT)))
+            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                if let Err(err) = backend::apply_launcher_update_and_restart() {
+                    let _ = this.ev_tx.send(Event::Log(
+                        LogTag::Err,
+                        format!("Could not restart with update ({err})"),
+                    ));
+                    let _ = this.ev_tx.send(Event::Notice {
+                        text: "Could not restart with update".to_owned(),
+                        level: NoticeLevel::Err,
+                    });
+                    cx.notify();
+                } else {
+                    std::process::exit(0);
+                }
+            }))
+            .child(
+                div()
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .line_height(relative(1.))
+                    .text_color(c(0x0A0C10))
+                    .child("RESTART"),
+            );
+
+        Some(
+            div()
+                .relative()
+                .w_full()
+                .h(px(54.))
+                .flex_none()
+                .rounded(px(4.))
+                .overflow_hidden()
+                .child(shell)
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .pl(px(12.))
+                        .pr(px(10.))
+                        .pb(px(12.))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(3.))
+                                .child(
+                                    div()
+                                        .font_family(platform::MONO_FONT)
+                                        .text_size(px(10.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(c(ACCENT))
+                                        .line_height(relative(1.))
+                                        .child(title),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(c(MUTED))
+                                        .line_height(relative(1.))
+                                        .child(subtitle),
+                                ),
+                        )
+                        .children(if ready { Some(restart) } else { None }),
+                ),
+        )
     }
 }
 
