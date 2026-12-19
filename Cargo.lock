@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "discord-phoenix-launcher"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "brotli",
  "gpui-kit",

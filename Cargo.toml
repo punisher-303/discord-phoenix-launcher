@@ -1,6 +1,6 @@
 [package]
 name = "discord-phoenix-launcher"
-version = "0.1.1"
+version = "1.0.0"
 edition = "2024"
 description = "Discord Phoenix Launcher - Phoenix client manager for Windows, macOS and Linux by GHOST"
 license = "MIT"
