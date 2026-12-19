@@ -1286,7 +1286,7 @@ pub fn load_status(env: &Env) -> Status {
 // ---------------------------------------------------------------------------
 // External links / shell helpers
 // ---------------------------------------------------------------------------
-pub const DISCORD_URL: &str = "https://discord.gg/uQ6W2DamxP";
+pub const INSTAGRAM_URL: &str = "https://instagram.com/appuz.404";
 
 pub fn open_url(url: &str) -> Result<(), String> {
     platform::open_url(url)

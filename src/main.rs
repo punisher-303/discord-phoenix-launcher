@@ -1,6 +1,6 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
-// Discord Phoenix Launcher - compact native Rust control surface for switching between the
+// Discord Phoenix Launcher - futuristic HUD control surface for switching between the
 // Phoenix and Legacy Discord clients. All detection and file operations run
 // on one background worker; the UI only shows the active version, actionable
 // notices, and the activity log.
@@ -37,20 +37,21 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 // ---------------------------------------------------------------------------
 // Palette
 // ---------------------------------------------------------------------------
-const BG: u32 = 0x090912;
-const CARD: u32 = 0x12111C;
-const CARD_2: u32 = 0x1A1928;
-const TRACK: u32 = 0x0C0B14;
-const BORDER: u32 = 0x262437;
-const TEXT: u32 = 0xF4F2FB;
-const MUTED: u32 = 0xA6A2BC;
-const DIM: u32 = 0x6C6884;
-const ACCENT: u32 = 0x8B5CF6;
-const ACCENT_HOT: u32 = 0xA78BFA;
-const ACCENT_DARK: u32 = 0x6D28D9;
-const OK: u32 = 0x4CC38A;
-const WARN: u32 = 0xE3B341;
-const ERR: u32 = 0xF2556E;
+const BG: u32 = 0x06060D;
+const CARD: u32 = 0x0E0E1C;
+const CARD_2: u32 = 0x16162A;
+const TRACK: u32 = 0x0A0A16;
+const BORDER: u32 = 0x20204A;
+const TEXT: u32 = 0xF2F2FF;
+const MUTED: u32 = 0x9C9CC8;
+const DIM: u32 = 0x5E5E8A;
+const ACCENT: u32 = 0x7C5CFF;
+const ACCENT_HOT: u32 = 0xB49CFF;
+const ACCENT_DARK: u32 = 0x4B2FD6;
+const CYAN: u32 = 0x3BE8FF;
+const OK: u32 = 0x3EE08F;
+const WARN: u32 = 0xF5C451;
+const ERR: u32 = 0xFF4D7A;
 const WHITE: u32 = 0xFFFFFF;
 
 // Credit shown in the footer of the main page.
@@ -64,66 +65,6 @@ const SPLASH_FADE: f64 = 0.42;
 // GHOST mark: a ghost silhouette in a 100x110 design box, centered on the
 // origin box center. The two eyes are cut out in the surface color.
 const GHOST_EYES: [(f32, f32); 2] = [(35.0, 46.0), (65.0, 46.0)];
-
-// Official Discord Clyde mark in a 24x24 design box, with SVG arcs expanded
-// to cubic Beziers. The two eye contours are holes via the even-odd fill rule.
-#[derive(Clone, Copy)]
-enum DiscordCmd {
-    Move(f32, f32),
-    Curve(f32, f32, f32, f32, f32, f32),
-    Close,
-}
-
-const DISCORD_MARK: &[DiscordCmd] = &[
-    DiscordCmd::Move(20.3170, 4.3698),
-    DiscordCmd::Curve(18.7610, 3.6556, 17.1189, 3.1462, 15.4319, 2.8546),
-    DiscordCmd::Curve(15.4006, 2.8488, 15.3688, 2.8638, 15.3534, 2.8917),
-    DiscordCmd::Curve(15.1424, 3.2670, 14.9087, 3.7565, 14.7451, 4.1412),
-    DiscordCmd::Curve(12.9004, 3.8650, 11.0651, 3.8650, 9.2583, 4.1412),
-    DiscordCmd::Curve(9.0947, 3.7479, 8.8525, 3.2670, 8.6406, 2.8917),
-    DiscordCmd::Curve(8.6246, 2.8645, 8.5933, 2.8497, 8.5621, 2.8547),
-    DiscordCmd::Curve(6.8749, 3.1457, 5.2327, 3.6549, 3.6769, 4.3697),
-    DiscordCmd::Curve(3.6636, 4.3754, 3.6524, 4.3851, 3.6448, 4.3974),
-    DiscordCmd::Curve(0.5334, 9.0458, -0.3190, 13.5799, 0.0992, 18.0578),
-    DiscordCmd::Curve(0.1016, 18.0799, 0.1129, 18.1002, 0.1304, 18.1139),
-    DiscordCmd::Curve(2.1832, 19.6215, 4.1717, 20.5367, 6.1233, 21.1433),
-    DiscordCmd::Curve(6.1543, 21.1526, 6.1880, 21.1415, 6.2075, 21.1157),
-    DiscordCmd::Curve(6.6691, 20.4853, 7.0806, 19.8205, 7.4335, 19.1215),
-    DiscordCmd::Curve(7.4433, 19.1021, 7.4444, 19.0795, 7.4364, 19.0593),
-    DiscordCmd::Curve(7.4285, 19.0391, 7.4123, 19.0233, 7.3919, 19.0158),
-    DiscordCmd::Curve(6.7391, 18.7682, 6.1176, 18.4663, 5.5197, 18.1235),
-    DiscordCmd::Curve(5.4976, 18.1105, 5.4834, 18.0873, 5.4818, 18.0617),
-    DiscordCmd::Curve(5.4803, 18.0361, 5.4917, 18.0113, 5.5121, 17.9958),
-    DiscordCmd::Curve(5.6379, 17.9015, 5.7638, 17.8035, 5.8839, 17.7044),
-    DiscordCmd::Curve(5.9056, 17.6865, 5.9358, 17.6824, 5.9615, 17.6939),
-    DiscordCmd::Curve(9.8893, 19.4872, 14.1415, 19.4872, 18.0229, 17.6939),
-    DiscordCmd::Curve(18.0487, 17.6816, 18.0793, 17.6854, 18.1014, 17.7034),
-    DiscordCmd::Curve(18.2216, 17.8024, 18.3474, 17.9015, 18.4742, 17.9958),
-    DiscordCmd::Curve(18.4947, 18.0112, 18.5062, 18.0358, 18.5049, 18.0614),
-    DiscordCmd::Curve(18.5035, 18.0869, 18.4896, 18.1102, 18.4676, 18.1234),
-    DiscordCmd::Curve(17.8695, 18.4727, 17.2429, 18.7709, 16.5946, 19.0148),
-    DiscordCmd::Curve(16.5742, 19.0226, 16.5582, 19.0387, 16.5504, 19.0590),
-    DiscordCmd::Curve(16.5426, 19.0794, 16.5439, 19.1021, 16.5539, 19.1215),
-    DiscordCmd::Curve(16.9143, 19.8195, 17.3258, 20.4843, 17.7789, 21.1147),
-    DiscordCmd::Curve(17.7978, 21.1413, 17.8319, 21.1529, 17.8631, 21.1433),
-    DiscordCmd::Curve(19.8241, 20.5366, 21.8126, 19.6214, 23.8654, 18.1139),
-    DiscordCmd::Curve(23.8833, 18.1009, 23.8947, 18.0807, 23.8967, 18.0587),
-    DiscordCmd::Curve(24.3971, 12.8817, 23.0585, 8.3848, 20.3482, 4.3983),
-    DiscordCmd::Curve(20.3415, 4.3854, 20.3305, 4.3752, 20.3170, 4.3697),
-    DiscordCmd::Close,
-    DiscordCmd::Move(8.0200, 15.3312),
-    DiscordCmd::Curve(6.8375, 15.3312, 5.8631, 14.2455, 5.8631, 12.9122),
-    DiscordCmd::Curve(5.8631, 11.5790, 6.8186, 10.4933, 8.0201, 10.4933),
-    DiscordCmd::Curve(9.2309, 10.4933, 10.1958, 11.5885, 10.1769, 12.9123),
-    DiscordCmd::Curve(10.1769, 14.2455, 9.2214, 15.3312, 8.0200, 15.3312),
-    DiscordCmd::Close,
-    DiscordCmd::Move(15.9948, 15.3312),
-    DiscordCmd::Curve(14.8123, 15.3312, 13.8379, 14.2455, 13.8379, 12.9122),
-    DiscordCmd::Curve(13.8379, 11.5790, 14.7933, 10.4933, 15.9948, 10.4933),
-    DiscordCmd::Curve(17.2056, 10.4933, 18.1705, 11.5885, 18.1516, 12.9123),
-    DiscordCmd::Curve(18.1516, 14.2455, 17.2056, 15.3312, 15.9948, 15.3312),
-    DiscordCmd::Close,
-];
 
 // ---------------------------------------------------------------------------
 // Color helpers
@@ -196,8 +137,8 @@ fn configure_theme(cx: &mut App) {
         theme.title_bar = c(BG).into();
         theme.title_bar_border = c(BORDER).into();
         theme.window_border = c(BORDER).into();
-        theme.radius = px(10.);
-        theme.radius_lg = px(14.);
+        theme.radius = px(12.);
+        theme.radius_lg = px(16.);
         theme.shadow = false;
         theme.focus_ring = false;
         theme.font_family = platform::UI_FONT.into();
@@ -1221,16 +1162,13 @@ impl PhoenixLauncherApp {
                 self.splash_done = true;
             }
         }
-        if dirty || self.busy || pulsing {
-            cx.notify();
-        }
-
-        if splash_animating || self.busy || animating {
+        // The ambient backdrop and glows always animate, so repaint each tick.
+        let _ = (dirty, animating, pulsing);
+        cx.notify();
+        if splash_animating || self.busy {
             Duration::from_millis(16)
-        } else if pulsing {
-            Duration::from_millis(50)
         } else {
-            Duration::from_millis(80)
+            Duration::from_millis(40)
         }
     }
 
@@ -1266,97 +1204,17 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Startup splash: rotating comet ring around the lightning mark while
-    // the first status snapshot is read, then a soft crossfade into the page.
+    // Startup splash: pulsing rings around the GHOST emblem, then a soft fade
+    // into the control surface.
     // -----------------------------------------------------------------------
     fn render_splash(&self, now: f64) -> impl IntoElement {
         let frame = self.splash_frame(now);
         let alpha = frame.content.clamp(0.0, 1.0);
         let bg_alpha = frame.bg.clamp(0.0, 1.0);
-        let text_a = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
         let intro = smoothstep((now / 0.45) as f32);
-        let ring_scale = (0.90 + 0.10 * ease_out_cubic(intro)) * (1.0 + 0.06 * frame.exit);
+        let scale = (0.88 + 0.12 * ease_out_cubic(intro)) * (1.0 + 0.08 * frame.exit);
 
-        let ring = canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                let left = bounds.origin.x.as_f32();
-                let top = bounds.origin.y.as_f32();
-                let center_x = left + bounds.size.width.as_f32() * 0.5;
-                let center_y = top + bounds.size.height.as_f32() * 0.5;
-                let radius = 30.0 * ring_scale;
-                let thickness = 2.0 * ring_scale;
-
-                // Quiet track ring.
-                paint_arc(
-                    window,
-                    center_x,
-                    center_y,
-                    radius,
-                    thickness,
-                    0.0,
-                    TAU,
-                    fade(c(0x2A2740), alpha),
-                );
-
-                // Single rotating accent arc.
-                let head = (now as f32) * 2.4;
-                let sweep = 1.25;
-                let segments = 14;
-                for i in 0..segments {
-                    let t0 = i as f32 / segments as f32;
-                    let t1 = (i + 1) as f32 / segments as f32;
-                    let a0 = head - sweep + sweep * t0;
-                    let a1 = head - sweep + sweep * t1;
-                    let weight = smoothstep(t0);
-                    paint_arc(
-                        window,
-                        center_x,
-                        center_y,
-                        radius,
-                        thickness,
-                        a0,
-                        a1 - a0,
-                        fade(c(ACCENT), alpha * (0.15 + 0.85 * weight)),
-                    );
-                }
-
-                // GHOST mark centered inside the ring.
-                let tint = fade(c(WHITE), alpha);
-                paint_ghost(
-                    window,
-                    center_x,
-                    center_y,
-                    32.0 * ring_scale,
-                    tint,
-                    fade(c(BG), alpha),
-                );
-            },
-        );
-
-        let dots = canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                let left = bounds.origin.x.as_f32();
-                let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
-                for i in 0..3 {
-                    let phase = (now * 2.6 - i as f64 * 0.22) as f32;
-                    let pulse = ((phase.sin() * 0.5 + 0.5) as f32).powf(1.6);
-                    let dot_a = (0.28 + 0.72 * pulse) * alpha;
-                    paint_circle(
-                        window,
-                        left + 4.0 + i as f32 * 10.0,
-                        cy,
-                        2.1,
-                        fade(ca(ACCENT_HOT, 255), dot_a),
-                    );
-                }
-            },
-        )
-        .w(px(30.))
-        .h(px(8.));
-
-        let splash_bg = canvas(
+        let backdrop = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 window.paint_quad(fill(bounds, fade(c(BG), bg_alpha)));
@@ -1364,6 +1222,78 @@ impl PhoenixLauncherApp {
         )
         .absolute()
         .inset_0();
+
+        let emblem = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let cx = bounds.origin.x.as_f32() + bounds.size.width.as_f32() * 0.5;
+                let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
+
+                // Expanding echo rings.
+                for i in 0..3 {
+                    let phase = ((now * 0.62 + i as f64 / 3.0) % 1.0) as f32;
+                    let radius = (24.0 + phase * 42.0) * scale;
+                    paint_arc(
+                        window,
+                        cx,
+                        cy,
+                        radius,
+                        1.2,
+                        0.0,
+                        TAU,
+                        fade(c(CYAN), alpha * (1.0 - phase) * 0.45),
+                    );
+                }
+
+                // Quiet orbit ring and two spinning arcs.
+                paint_arc(window, cx, cy, 31.0 * scale, 1.2, 0.0, TAU, fade(c(0x22224A), alpha));
+                let head = (now as f32) * 2.1;
+                paint_arc(window, cx, cy, 31.0 * scale, 2.6, head, 1.7, fade(c(ACCENT), alpha));
+                paint_arc(
+                    window,
+                    cx,
+                    cy,
+                    31.0 * scale,
+                    2.0,
+                    head + TAU * 0.64,
+                    0.85,
+                    fade(c(CYAN), alpha * 0.9),
+                );
+
+                paint_ghost(
+                    window,
+                    cx,
+                    cy,
+                    34.0 * scale,
+                    fade(c(TEXT), alpha),
+                    fade(c(BG), alpha),
+                );
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        let dots = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let left = bounds.origin.x.as_f32();
+                let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
+                for i in 0..3 {
+                    let phase = (now * 3.0 - i as f64 * 0.24) as f32;
+                    let pulse = ((phase.sin() * 0.5 + 0.5) as f32).powf(1.7);
+                    let dot_a = (0.2 + 0.8 * pulse) * alpha;
+                    paint_circle(
+                        window,
+                        left + 3.0 + i as f32 * 8.5,
+                        cy,
+                        1.9,
+                        fade(c(CYAN), dot_a),
+                    );
+                }
+            },
+        )
+        .w(px(26.))
+        .h(px(6.));
 
         div()
             .absolute()
@@ -1373,55 +1303,66 @@ impl PhoenixLauncherApp {
             .flex_col()
             .items_center()
             .justify_center()
-            .child(splash_bg)
+            .child(backdrop)
             .child(
                 div()
                     .relative()
-                    .w(px(92.))
-                    .h(px(92.))
+                    .w(px(124.))
+                    .h(px(124.))
                     .flex_none()
-                    .child(ring.absolute().inset_0()),
+                    .child(emblem),
             )
             .child(
                 div()
-                    .mt(px(6.))
-                    .text_size(px(19.))
+                    .mt(px(2.))
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(9.))
                     .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(ca(CYAN, (alpha * 220.0) as u8))
+                    .line_height(relative(1.))
+                    .child("GHOST // PHOENIX"),
+            )
+            .child(
+                div()
+                    .mt(px(8.))
+                    .text_size(px(19.))
+                    .font_weight(FontWeight::BOLD)
                     .text_color(fade(c(TEXT), alpha))
-                    .line_height(relative(1.0))
+                    .line_height(relative(1.))
                     .child("Discord Phoenix Launcher"),
             )
             .child(
                 div()
-                    .mt(px(10.))
+                    .mt(px(14.))
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(px(7.))
+                    .gap(px(8.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(9.5))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(ca(DIM, text_a))
+                            .text_color(ca(DIM, (alpha * 255.0) as u8))
                             .line_height(relative(1.))
-                            .child("Loading"),
+                            .child("INITIALIZING"),
                     )
                     .child(dots),
             )
     }
 
     // -----------------------------------------------------------------------
-    // Title bar
+    // Title bar: compact HUD strip with brand tag and window controls
     // -----------------------------------------------------------------------
     fn render_titlebar(&self) -> impl IntoElement {
         let bar = div()
             .w_full()
-            .h(px(32.))
+            .h(px(36.))
             .flex()
             .flex_row()
             .items_center()
             .border_b_1()
-            .border_color(c(0x221F33))
+            .border_color(c(0x181834))
             .flex_none()
             .child(
                 div()
@@ -1438,8 +1379,8 @@ impl PhoenixLauncherApp {
                     .child(
                         div()
                             .relative()
-                            .w(px(16.))
-                            .h(px(16.))
+                            .w(px(18.))
+                            .h(px(18.))
                             .flex_none()
                             .child(
                                 canvas(
@@ -1449,24 +1390,24 @@ impl PhoenixLauncherApp {
                                         let top = bounds.origin.y.as_f32();
                                         let w = bounds.size.width.as_f32();
                                         let h = bounds.size.height.as_f32();
-                                        let radius = 4.5;
+                                        let radius = 5.0;
                                         let tile = Bounds::new(
                                             point(px(left), px(top)),
                                             size(px(w), px(h)),
                                         );
                                         window.paint_quad(
-                                            fill(tile, c(CARD_2))
+                                            fill(tile, c(0x14142C))
                                                 .corner_radii(Corners::all(px(radius))),
                                         );
                                         paint_ghost(
                                             window,
                                             left + w * 0.5,
                                             top + h * 0.5,
-                                            w * 0.72,
+                                            w * 0.68,
                                             c(TEXT),
-                                            c(CARD_2),
+                                            c(0x14142C),
                                         );
-                                        paint_outline(window, tile, radius, c(0x3A3652));
+                                        paint_outline(window, tile, radius, c(0x32326A));
                                     },
                                 )
                                 .absolute()
@@ -1475,38 +1416,56 @@ impl PhoenixLauncherApp {
                     )
                     .child(
                         div()
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(0xA6A2BC))
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(c(ACCENT_HOT))
                             .line_height(relative(1.))
-                            .child("Discord Phoenix Launcher"),
+                            .child("GHOST"),
+                    )
+                    .child(
+                        div()
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(10.))
+                            .text_color(c(0x3A3A66))
+                            .line_height(relative(1.))
+                            .child("/"),
+                    )
+                    .child(
+                        div()
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(0x7A7AA8))
+                            .line_height(relative(1.))
+                            .child("PHOENIX LAUNCHER"),
                     ),
             );
         if platform::CUSTOM_WINDOW_CONTROLS {
             bar.child(
                 div()
                     .id("phoenix_min")
-                    .w(px(40.))
-                    .h(px(32.))
+                    .w(px(42.))
+                    .h(px(36.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .window_control_area(WindowControlArea::Min)
                     .text_color(c(MUTED))
-                    .hover(|s| s.bg(ca(WHITE, 14)).text_color(c(TEXT)))
+                    .hover(|s| s.bg(ca(ACCENT, 70)).text_color(c(WHITE)))
                     .child(Icon::new(IconName::WindowMinimize).small()),
             )
             .child(
                 div()
                     .id("phoenix_close")
-                    .w(px(40.))
-                    .h(px(32.))
+                    .w(px(42.))
+                    .h(px(36.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .window_control_area(WindowControlArea::Close)
                     .text_color(c(MUTED))
-                    .hover(|s| s.bg(c(0xD93A4F)).text_color(c(WHITE)))
+                    .hover(|s| s.bg(c(0xFF3D6E)).text_color(c(WHITE)))
                     .child(Icon::new(IconName::WindowClose).small()),
             )
         } else {
@@ -1515,598 +1474,356 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Main page: centered Discord Phoenix Launcher logo, VERSION switch, ACTIVITY log, Discord
+    // Header: animated ring emblem with brand label and client build
     // -----------------------------------------------------------------------
-    fn render_logo(&self) -> impl IntoElement {
-        div()
-            .w_full()
-            .h(px(44.))
-            .flex_none()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_center()
-            .gap(px(6.))
-            .child(
-                div()
-                    .relative()
-                    .w(px(64.))
-                    .h(px(34.))
-                    .flex_none()
-                    .child(
-                        canvas(
-                            |_, _, _| (),
-                            |bounds, _, window, _| {
-                                let left = bounds.origin.x.as_f32();
-                                let top = bounds.origin.y.as_f32();
-                                let w = bounds.size.width.as_f32();
-                                let h = bounds.size.height.as_f32();
-                                paint_ghost(
-                                    window,
-                                    left + w * 0.5,
-                                    top + h * 0.5,
-                                    h * 0.94,
-                                    c(ACCENT_HOT),
-                                    c(BG),
-                                );
-                            },
-                        )
-                        .absolute()
-                        .inset_0(),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(px(21.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(c(TEXT))
-                    .line_height(relative(1.0))
-                    .child("Discord Phoenix Launcher"),
-            )
-    }
-
-    // -----------------------------------------------------------------------
-    // VERSION switch + ACTIVITY log + bottom-centered Discord
-    // -----------------------------------------------------------------------
-    fn render_main(&self, now: f64, cx: &mut Context<Self>) -> impl IntoElement {
-        let version_shell = canvas(
-            |_, _, _| (),
-            |bounds, _, window, _| paint_panel(window, bounds, 12.0),
-        )
-        .absolute()
-        .inset_0();
-
-        let build_label = (self.status.ok && !self.status.build_name.is_empty())
-            .then(|| self.status.build_name.clone());
-        let version_header = div()
-            .h(px(18.))
-            .w_full()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .child(section_title("VERSION"))
-            .children(build_label.map(|name| {
-                div()
-                    .h(px(18.))
-                    .px(px(6.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(5.))
-                    .bg(c(0x1A1A21))
-                    .border_1()
-                    .border_color(c(0x292933))
-                    .text_size(px(9.5))
-                    .font_family(platform::MONO_FONT)
-                    .text_color(c(0x8E8B98))
-                    .line_height(relative(1.))
-                    .child(name)
-            }));
-
-        let version_card = div()
-            .relative()
-            .w_full()
-            .flex_none()
-            .overflow_hidden()
-            .rounded(px(12.))
-            .child(version_shell)
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .pl(px(14.))
-                    .pr(px(14.))
-                    .pt(px(13.))
-                    .pb(px(14.))
-                    .flex()
-                    .flex_col()
-                    .child(version_header)
-                    .child(
-                        div()
-                            .mt(px(10.))
-                            .h(px(50.))
-                            .w_full()
-                            .child(self.render_switch(cx)),
-                    )
-                    .child(
-                        div()
-                            .mt(px(10.))
-                            .h(px(34.))
-                            .w_full()
-                            .child(self.render_status_row(now, cx)),
-                    ),
-            );
-
-        let activity_shell = canvas(
-            |_, _, _| (),
-            |bounds, _, window, _| paint_panel(window, bounds, 12.0),
-        )
-        .absolute()
-        .inset_0();
-
-        let entry_count = self.log.len();
-        let count_label = div()
-            .text_size(px(10.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(c(0x6F6C79))
-            .line_height(relative(1.))
-            .child(format!(
-                "{entry_count} {}",
-                if entry_count == 1 { "entry" } else { "entries" }
-            ));
-
-        let activity_header = div()
-            .w_full()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .child(section_title("ACTIVITY"))
-            .child(count_label);
-
-        let activity_card = div()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .overflow_hidden()
-            .rounded(px(12.))
-            .child(activity_shell)
-            .child(
-                div()
-                    .relative()
-                    .size_full()
-                    .pl(px(14.))
-                    .pr(px(14.))
-                    .pt(px(13.))
-                    .pb(px(12.))
-                    .flex()
-                    .flex_col()
-                    .child(activity_header)
-                    .child(
-                        div()
-                            .mt(px(8.))
-                            .relative()
-                            .flex_1()
-                            .min_h_0()
-                            .w_full()
-                            .child(self.render_log())
-                            .child(self.render_scrollbar()),
-                    ),
-            );
-
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .pl(px(16.))
-            .pr(px(16.))
-            .pt(px(10.))
-            .pb(px(14.))
-            .child(self.render_logo())
-            .child(div().mt(px(10.)).flex_none())
-            .child(version_card)
-            .child(div().mt(px(10.)).flex_none())
-            .child(activity_card)
-            .child(
-                div()
-                    .mt(px(12.))
-                    .w_full()
-                    .flex_none()
-                    .flex()
-                    .justify_center()
-                    .child(self.render_discord(cx)),
-            )
-            .child(self.render_credit(cx))
-    }
-
-    // -----------------------------------------------------------------------
-    // Footer credit: developer name and GitHub link
-    // -----------------------------------------------------------------------
-    fn render_credit(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let dot = || {
-            div()
-                .w(px(2.5))
-                .h(px(2.5))
-                .flex_none()
-                .rounded(px(1.25))
-                .bg(c(0x4A4854))
-        };
-        div()
-            .mt(px(9.))
-            .w_full()
-            .flex_none()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_center()
-            .gap(px(6.))
-            .child(
-                div()
-                    .text_size(px(9.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_height(relative(1.))
-                    .text_color(c(0x5A5764))
-                    .child(format!("Made by {DEV_NAME}")),
-            )
-            .child(dot())
-            .child(
-                div()
-                    .id("ghost_github")
-                    .cursor_pointer()
-                    .text_size(px(9.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_height(relative(1.))
-                    .text_color(c(0x6F6C79))
-                    .hover(|s| s.text_color(c(TEXT)))
-                    .tooltip(|window, cx| {
-                        Tooltip::new("Open GitHub profile").build(window, cx)
-                    })
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        // Open on a detached thread, same as the Discord button.
-                        let ev_tx = this.ev_tx.clone();
-                        std::thread::spawn(move || {
-                            if let Err(err) = backend::open_url(DEV_URL) {
-                                let _ = ev_tx.send(Event::Log(
-                                    LogTag::Err,
-                                    format!("Could not open GitHub ({err})"),
-                                ));
-                            }
-                        });
-                        cx.notify();
-                    }))
-                    .child("github.com/punisher-303"),
-            )
-    }
-
-    fn render_switch(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let enabled = self.switch_enabled();
-        let t = self.thumb_tween.value;
-        let vis = self.vis_tween.value;
-        let hover_half = self.switch_hover_half;
-
-        let paint = canvas(
+    fn render_header(&self, now: f64) -> impl IntoElement {
+        let emblem = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let left = bounds.origin.x.as_f32();
                 let top = bounds.origin.y.as_f32();
                 let w = bounds.size.width.as_f32();
                 let h = bounds.size.height.as_f32();
-                let outer_r = 10.0;
-                let inset = 3.0f32;
-                let seg_w = (w - 2.0 * inset) * 0.5;
-                let seg_h = h - 2.0 * inset;
-                let thumb_r = 7.0f32;
+                let cx = left + w * 0.5;
+                let cy = top + h * 0.5;
+                let side = w.min(h);
 
-                window.paint_quad(fill(bounds, c(0x0C0C10)).corner_radii(Corners::all(px(outer_r))));
-                paint_outline(window, bounds, outer_r, c(0x2A2A34));
+                paint_radial_glow(window, cx, cy, side * 0.62, ca(ACCENT, 255), 10);
 
-                let dim = if enabled { 1.0 } else { 0.5 };
-
-                // Quiet hover wash on the half that isn't selected yet.
-                if enabled {
-                    if let Some(half) = hover_half {
-                        let hover_index = match half {
-                            Mode::Legacy => 0.0,
-                            Mode::Phoenix => 1.0,
-                        };
-                        if (t - hover_index).abs() > 0.04 {
-                            let wash = Bounds::new(
-                                point(px(left + inset + hover_index * seg_w), px(top + inset)),
-                                size(px(seg_w), px(seg_h)),
-                            );
-                            window.paint_quad(
-                                fill(wash, ca(WHITE, 7)).corner_radii(Corners::all(px(thumb_r))),
-                            );
-                        }
-                    }
+                // Ring track and three orbiting arcs.
+                let r = side * 0.44;
+                paint_arc(window, cx, cy, r, 1.0, 0.0, TAU, ca(ACCENT, 46));
+                let head = (now as f32) * 0.95;
+                for i in 0..3 {
+                    let a0 = head + i as f32 * TAU / 3.0;
+                    paint_arc(window, cx, cy, r, 1.6, a0, 0.85, ca(ACCENT_HOT, 190));
                 }
 
-                if vis > 0.001 {
-                    let thumb_x = left + inset + t * seg_w;
-                    let thumb_y = top + inset;
-                    let selected_hover = enabled
-                        && hover_half.is_some_and(|half| {
-                            let index = match half {
-                                Mode::Legacy => 0.0,
-                                Mode::Phoenix => 1.0,
-                            };
-                            (t - index).abs() <= 0.5
-                        });
-                    let shadow = Bounds::new(
-                        point(px(thumb_x), px(thumb_y + 1.5)),
-                        size(px(seg_w), px(seg_h)),
-                    );
-                    window.paint_quad(
-                        fill(shadow, ca(0x000000, (120.0 * vis * dim) as u8))
-                            .corner_radii(Corners::all(px(thumb_r + 0.5))),
-                    );
-                    let thumb = Bounds::new(
-                        point(px(thumb_x), px(thumb_y)),
-                        size(px(seg_w), px(seg_h)),
-                    );
-                    let base = if enabled {
-                        lerp_color(0x272732, 0x2E2E3A, if selected_hover { 1.0 } else { 0.0 })
-                    } else {
-                        c(0x1E1E26)
-                    };
-                    window.paint_quad(
-                        fill(
-                            thumb,
-                            Rgba {
-                                a: vis * dim,
-                                ..base
-                            },
-                        )
-                        .corner_radii(Corners::all(px(thumb_r))),
-                    );
-                    paint_outline(
-                        window,
-                        thumb,
-                        thumb_r,
-                        ca(WHITE, (22.0 * vis * dim) as u8),
-                    );
-                }
+                // Inner glass disc and ghost emblem.
+                paint_circle(window, cx, cy, side * 0.35, c(CARD_2));
+                paint_arc(window, cx, cy, side * 0.35, 1.0, 0.0, TAU, ca(ACCENT_HOT, 96));
+                paint_ghost(window, cx, cy, side * 0.42, c(ACCENT_HOT), c(CARD_2));
             },
         )
-        .absolute()
-        .inset_0();
+        .w(px(54.))
+        .h(px(54.))
+        .flex_none();
 
-        let mut labels = div()
-            .absolute()
-            .inset_0()
+        let subtitle = if self.status.ok && !self.status.build_name.is_empty() {
+            self.status.build_name.clone()
+        } else {
+            "DESKTOP CONTROL".to_owned()
+        };
+
+        div()
+            .w_full()
+            .flex_none()
             .flex()
             .flex_row()
-            .items_center();
-        for (index, (title, caption, mode)) in [
-            ("Legacy", "Standard client", Mode::Legacy),
-            ("Phoenix", "Patched client", Mode::Phoenix),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let i = index as f32;
-            let hover = if enabled && hover_half == Some(*mode) {
-                0.6
-            } else {
-                0.0
-            };
-            let rest_title = lerp_color(
-                if enabled { 0x8E8B98 } else { 0x55525E },
-                if enabled { TEXT } else { 0x55525E },
-                hover * if enabled { 1.0 } else { 0.0 },
-            );
-            let rest_caption = if enabled { c(0x6E6B78) } else { c(0x4C4955) };
-            let selected_w = ((1.0 - (t - i).abs()).clamp(0.0, 1.0)) * vis;
-            let fg = lerp_rgba(rest_title, c(WHITE), selected_w);
-            let caption_fg = lerp_rgba(rest_caption, c(0xB4B1BE), selected_w);
-
-            labels = labels.child(
+            .items_center()
+            .gap(px(12.))
+            .child(emblem)
+            .child(
                 div()
-                    .flex_1()
-                    .h_full()
                     .flex()
                     .flex_col()
-                    .items_center()
-                    .justify_center()
+                    .gap(px(4.))
                     .child(
                         div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(5.))
-                            .child(
-                                div()
-                                    .w(px(5.))
-                                    .h(px(5.))
-                                    .flex_none()
-                                    .rounded(px(2.5))
-                                    .bg(Rgba {
-                                        a: selected_w * 0.95,
-                                        ..c(ACCENT)
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.5))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .line_height(relative(1.))
-                                    .text_color(fg)
-                                    .child(*title),
-                            ),
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(9.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(CYAN))
+                            .line_height(relative(1.))
+                            .child("GHOST // SYSTEM READY"),
                     )
                     .child(
                         div()
-                            .mt(px(4.))
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(c(TEXT))
+                            .line_height(relative(1.0))
+                            .child("Discord Phoenix Launcher"),
+                    )
+                    .child(
+                        div()
+                            .font_family(platform::MONO_FONT)
                             .text_size(px(9.5))
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(0x6E6EA0))
                             .line_height(relative(1.))
-                            .text_color(caption_fg)
-                            .child(*caption),
+                            .child(subtitle),
                     ),
-            );
-        }
-
-        let mut wrapper = div()
-            .id("phoenix_switch")
-            .relative()
-            .w_full()
-            .h_full()
-            .child(paint)
-            .child(labels);
-
-        if enabled {
-            wrapper = wrapper
-                .cursor_pointer()
-                .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
-                    if !this.switch_enabled() {
-                        return;
-                    }
-                    if *hovered {
-                        let x = window.mouse_position().x.as_f32();
-                        let half = window.viewport_size().width.as_f32() * 0.5;
-                        this.switch_hover_half = Some(if x < half {
-                            Mode::Legacy
-                        } else {
-                            Mode::Phoenix
-                        });
-                    } else {
-                        this.switch_hover_half = None;
-                    }
-                    cx.notify();
-                }))
-                .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
-                    if !this.switch_enabled() {
-                        return;
-                    }
-                    let half = window.viewport_size().width.as_f32() * 0.5;
-                    let next = Some(if event.position.x.as_f32() < half {
-                        Mode::Legacy
-                    } else {
-                        Mode::Phoenix
-                    });
-                    if this.switch_hover_half != next {
-                        this.switch_hover_half = next;
-                        cx.notify();
-                    }
-                }))
-                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                    if !this.switch_enabled() {
-                        return;
-                    }
-                    let half = window.viewport_size().width.as_f32() * 0.5;
-                    let target = if event.position().x.as_f32() < half {
-                        Mode::Legacy
-                    } else {
-                        Mode::Phoenix
-                    };
-                    if !this.status.ok && target != Mode::Phoenix {
-                        return;
-                    }
-                    this.select_mode(cx, target);
-                }));
-        }
-
-        wrapper
+            )
     }
 
-    fn render_status_row(&self, now: f64, cx: &mut Context<Self>) -> impl IntoElement {
+    // -----------------------------------------------------------------------
+    // Mode selector: two HUD cards with neon edges and animated glow
+    // -----------------------------------------------------------------------
+    fn render_selector(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let enabled = self.switch_enabled();
+        let t = self.thumb_tween.value;
+        let vis = self.vis_tween.value;
+        let hover_half = self.switch_hover_half;
+
+        let mut row = div().w_full().flex_none().flex().flex_row().gap(px(10.));
+        for (title, caption, mode) in [
+            ("LEGACY", "Standard client", Mode::Legacy),
+            ("PHOENIX", "Patched client", Mode::Phoenix),
+        ] {
+            let i = if mode == Mode::Phoenix { 1.0 } else { 0.0 };
+            let sel = ((1.0 - (t - i).abs()).clamp(0.0, 1.0)) * vis;
+            let hovered = enabled && hover_half == Some(mode);
+            let hover_amt = if hovered { 1.0 } else { 0.0 };
+            let dim = if enabled { 1.0 } else { 0.42 };
+            let id_str = if mode == Mode::Phoenix {
+                "phoenix_mode_phoenix"
+            } else {
+                "phoenix_mode_legacy"
+            };
+
+            let shell = canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    window.paint_quad(fill(bounds, c(CARD)).corner_radii(Corners::all(px(14.))));
+                    if sel > 0.01 {
+                        window.paint_quad(
+                            fill(bounds, ca(ACCENT, (34.0 * sel * dim) as u8))
+                                .corner_radii(Corners::all(px(14.))),
+                        );
+                    }
+                    if hover_amt > 0.0 {
+                        window.paint_quad(
+                            fill(bounds, ca(WHITE, 8)).corner_radii(Corners::all(px(14.))),
+                        );
+                    }
+                    let border = lerp_color(0x1E1E42, ACCENT_HOT, sel.max(hover_amt * 0.45));
+                    paint_outline(window, bounds, 14.0, border);
+                    paint_brackets(
+                        window,
+                        bounds,
+                        7.0,
+                        8.0,
+                        1.4,
+                        ca(ACCENT_HOT, (sel * 170.0 + hover_amt * 60.0) as u8),
+                    );
+                    if sel > 0.01 {
+                        let w = bounds.size.width.as_f32();
+                        let h = bounds.size.height.as_f32();
+                        let bx = bounds.origin.x.as_f32() + 16.0;
+                        let by = bounds.origin.y.as_f32() + h - 8.0;
+                        let bar = Bounds::new(
+                            point(px(bx), px(by)),
+                            size(px((w - 32.0) * sel * dim), px(2.0)),
+                        );
+                        window.paint_quad(
+                            fill(bar, c(ACCENT_HOT)).corner_radii(Corners::all(px(1.))),
+                        );
+                    }
+                },
+            )
+            .absolute()
+            .inset_0();
+
+            let m = mode;
+            let icon = canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    let left = bounds.origin.x.as_f32();
+                    let top = bounds.origin.y.as_f32();
+                    let w = bounds.size.width.as_f32();
+                    let h = bounds.size.height.as_f32();
+                    let cx = left + w * 0.5;
+                    let cy = top + h * 0.5;
+                    if m == Mode::Phoenix {
+                        let color = lerp_rgba(c(MUTED), c(ACCENT_HOT), sel);
+                        paint_ghost(window, cx, cy, h * 0.92, color, c(CARD));
+                    } else {
+                        let color = lerp_rgba(c(MUTED), c(TEXT), sel);
+                        let bw = w * 0.78;
+                        let bh = h * 0.56;
+                        let rect = Bounds::new(
+                            point(px(cx - bw * 0.5), px(cy - bh * 0.5 - 1.0)),
+                            size(px(bw), px(bh)),
+                        );
+                        paint_outline(window, rect, 2.5, color);
+                        window.paint_quad(fill(
+                            Bounds::new(
+                                point(px(cx - 1.0), px(rect.origin.y.as_f32() + bh)),
+                                size(px(2.0), px(h * 0.12)),
+                            ),
+                            color,
+                        ));
+                        window.paint_quad(fill(
+                            Bounds::new(
+                                point(px(cx - bw * 0.26), px(cy + h * 0.30)),
+                                size(px(bw * 0.52), px(1.6)),
+                            ),
+                            color,
+                        ));
+                    }
+                },
+            )
+            .w(px(22.))
+            .h(px(22.))
+            .flex_none();
+
+            let title_color = lerp_rgba(c(if enabled { 0x8C8CBC } else { 0x4A4A74 }), c(WHITE), sel);
+            let caption_color =
+                lerp_rgba(c(if enabled { 0x5E5E8E } else { 0x3C3C60 }), c(ACCENT_HOT), sel);
+
+            let mut card = div()
+                .id(id_str)
+                .relative()
+                .flex_1()
+                .h(px(70.))
+                .rounded(px(14.))
+                .overflow_hidden()
+                .child(shell)
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(10.))
+                        .px(px(13.))
+                        .child(icon)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(4.))
+                                .child(
+                                    div()
+                                        .font_family(platform::MONO_FONT)
+                                        .text_size(px(11.5))
+                                        .font_weight(FontWeight::BOLD)
+                                        .line_height(relative(1.))
+                                        .text_color(title_color)
+                                        .child(title),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(9.5))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .line_height(relative(1.))
+                                        .text_color(caption_color)
+                                        .child(caption),
+                                ),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            div()
+                                .w(px(6.))
+                                .h(px(6.))
+                                .flex_none()
+                                .rounded(px(3.))
+                                .bg(Rgba {
+                                    a: sel * 0.95,
+                                    ..c(CYAN)
+                                }),
+                        ),
+                );
+
+            if enabled {
+                card = card
+                    .cursor_pointer()
+                    .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
+                        let next = if *hovered {
+                            Some(m)
+                        } else if this.switch_hover_half == Some(m) {
+                            None
+                        } else {
+                            this.switch_hover_half
+                        };
+                        if this.switch_hover_half != next {
+                            this.switch_hover_half = next;
+                            cx.notify();
+                        }
+                    }))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        this.select_mode(cx, m);
+                    }));
+            }
+            row = row.child(card);
+        }
+        row
+    }
+
+    // -----------------------------------------------------------------------
+    // Command bar: live status indicator, progress line and Launch button
+    // -----------------------------------------------------------------------
+    fn render_command(&self, now: f64, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.derive_status(now);
         let launch_target = self.launch_mode();
         let show_launch = launch_target.is_some();
         let launch_hover = self.launch_hover_tween.value;
         let launch_down = self.launch_down;
-        let notice = self.notice.as_ref().filter(|n| now < n.until && !self.busy);
-        let notice_paint = notice.map(|n| n.level);
-        let pulse = line.pulse && line.tone == Tone::Ok;
+        let notice_on = self
+            .notice
+            .as_ref()
+            .is_some_and(|n| now < n.until && !self.busy);
         let tone = line.tone;
-        let progress = if self.busy { self.busy_progress } else { None };
+        let pulse = line.pulse && line.tone == Tone::Ok;
+        let busy = self.busy;
+        let has_progress = self.busy && self.busy_progress.is_some();
         let progress_t = self.progress_tween.value.clamp(0.0, 1.0);
-        let text_right = if show_launch { 104.0 } else { 6.0 };
-        let text_top = if progress.is_some() { 2.0 } else { 0.0 };
-        let text_height = if progress.is_some() { 17.0 } else { 34.0 };
-        let content_cy = if progress.is_some() { 10.5 } else { 17.0 };
+        let text_right = if show_launch { 126.0 } else { 12.0 };
 
-        let row_canvas = canvas(
+        let shell = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let left = bounds.origin.x.as_f32();
                 let top = bounds.origin.y.as_f32();
-                let cy = top + content_cy;
+                let w = bounds.size.width.as_f32();
+                let h = bounds.size.height.as_f32();
+                let fill_color = if notice_on { ca(WARN, 12) } else { c(CARD) };
+                window.paint_quad(fill(bounds, fill_color).corner_radii(Corners::all(px(14.))));
+                paint_outline(
+                    window,
+                    bounds,
+                    14.0,
+                    if notice_on { ca(WARN, 130) } else { c(0x20204A) },
+                );
 
-                if let Some(level) = notice_paint {
-                    let (bg, border) = match level {
-                        NoticeLevel::Err => (ca(ACCENT, 20), ca(ACCENT, 72)),
-                        NoticeLevel::Warn => (ca(WARN, 16), ca(WARN, 64)),
-                    };
-                    window.paint_quad(
-                        fill(bounds, bg).corner_radii(Corners::all(px(8.))),
-                    );
-                    window.paint_quad(quad(
-                        bounds,
-                        Corners::all(px(8.)),
-                        ca(0, 0),
-                        Edges::all(px(1.)),
-                        border,
-                        BorderStyle::Solid,
-                    ));
-                }
-
-                let dot_x = left + 10.0;
-                let dot_y = cy;
+                let cy = top + h * 0.5 - if has_progress { 4.0 } else { 0.0 };
+                let dx = left + 22.0;
                 if pulse {
-                    let phase = (now * 1.1).fract() as f32;
+                    let phase = (now * 1.15).fract() as f32;
                     let breathe = 0.5 + 0.5 * (phase * TAU).cos();
-                    let ring_a = (26.0 + 86.0 * breathe) as u8;
-                    paint_circle(window, dot_x, dot_y, 5.0, ca(OK, ring_a));
-                    paint_circle(window, dot_x, dot_y, 2.6, c(OK));
-                } else {
-                    match tone {
-                        Tone::Busy => {
-                            let dot_phase = (now * 5.0) as f32;
-                            for k in 0..8 {
-                                let angle = dot_phase + k as f32 * TAU / 8.0;
-                                let alpha = (((k + 1) as f32 / 8.0) * 235.0 + 20.0) as u8;
-                                paint_circle(
-                                    window,
-                                    dot_x + angle.cos() * 4.1,
-                                    dot_y + angle.sin() * 4.1,
-                                    1.25,
-                                    ca(ACCENT, alpha),
-                                );
-                            }
-                        }
-                        _ => {
-                            paint_circle(window, dot_x, dot_y, 3.0, c(tone_dot(tone)));
-                        }
+                    paint_circle(window, dx, cy, 6.0, ca(OK, (18.0 + 70.0 * breathe) as u8));
+                    paint_circle(window, dx, cy, 3.0, c(OK));
+                } else if busy || tone == Tone::Busy {
+                    for k in 0..3 {
+                        let a0 = (now as f32) * 5.5 + k as f32 * TAU / 3.0;
+                        paint_arc(
+                            window,
+                            dx,
+                            cy,
+                            5.2,
+                            1.6,
+                            a0,
+                            TAU / 4.0,
+                            c(if k == 0 { CYAN } else { ACCENT_HOT }),
+                        );
                     }
+                } else {
+                    let dot = tone_dot(tone);
+                    paint_circle(window, dx, cy, 5.2, ca(dot, 40));
+                    paint_circle(window, dx, cy, 2.8, c(dot));
                 }
 
-                if progress.is_some() {
-                    let track_x = left + 24.0;
-                    let track_w = (bounds.size.width.as_f32() - 24.0 - text_right).max(0.0);
-                    let track_y = top + 24.0;
-                    let track_h = 3.0;
-                    if track_w > 0.0 {
-                        let track = Bounds::new(
-                            point(px(track_x), px(track_y)),
-                            size(px(track_w), px(track_h)),
-                        );
-                        window.paint_quad(
-                            fill(track, c(0x20202A)).corner_radii(Corners::all(px(1.5))),
-                        );
-                        let raw_w = track_w * progress_t;
-                        if raw_w > 0.01 {
-                            let fill_w = raw_w.max(3.0).min(track_w);
-                            let bar = Bounds::new(
-                                point(px(track_x), px(track_y)),
-                                size(px(fill_w), px(track_h)),
-                            );
-                            window.paint_quad(
-                                fill(bar, c(ACCENT)).corner_radii(Corners::all(px(1.5))),
-                            );
-                        }
-                    }
+                if has_progress {
+                    let tx = left + 14.0;
+                    let tw = (w - 28.0).max(0.0);
+                    let ty = top + h - 9.0;
+                    let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(2.6)));
+                    window.paint_quad(fill(track, c(0x18183A)).corner_radii(Corners::all(px(1.3))));
+                    let fw = (tw * progress_t).max(3.0).min(tw);
+                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(2.6)));
+                    window.paint_quad(fill(bar, c(ACCENT_HOT)).corner_radii(Corners::all(px(1.3))));
+                    paint_circle(window, tx + fw, ty + 1.3, 2.4, c(CYAN));
                 }
             },
         )
@@ -2116,24 +1833,25 @@ impl PhoenixLauncherApp {
         let mut row = div()
             .relative()
             .w_full()
-            .h_full()
-            .child(row_canvas)
+            .h(px(56.))
+            .flex_none()
+            .child(shell)
             .child(
                 div()
                     .absolute()
-                    .left(px(24.))
+                    .left(px(40.))
                     .right(px(text_right))
-                    .top(px(text_top))
-                    .h(px(text_height))
+                    .top(px(2.))
+                    .bottom(px(if has_progress { 12. } else { 2. }))
                     .flex()
                     .items_center()
                     .overflow_hidden()
                     .child(
                         div()
                             .w_full()
-                            .text_size(px(12.))
+                            .text_size(px(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .line_height(relative(1.25))
+                            .line_height(relative(1.2))
                             .text_color(c(tone_color(tone)))
                             .whitespace_normal()
                             .child(line.text.clone()),
@@ -2145,20 +1863,48 @@ impl PhoenixLauncherApp {
                 |_, _, _| (),
                 move |bounds, _, window, _| {
                     let left = bounds.origin.x.as_f32();
-                    let top = bounds.origin.y.as_f32() + if launch_down { 1.0 } else { 0.0 };
-                    let rect = Bounds::new(point(px(left), px(top)), bounds.size);
-                    let color = if launch_down {
+                    let top = bounds.origin.y.as_f32() + if launch_down { 1.5 } else { 0.0 };
+                    let w = bounds.size.width.as_f32();
+                    let h = bounds.size.height.as_f32();
+                    let rect = Bounds::new(point(px(left), px(top)), size(px(w), px(h)));
+
+                    let glow_amt = 0.25 + 0.75 * launch_hover;
+                    let glow = Bounds::new(
+                        point(px(left - 3.0), px(top - 3.0)),
+                        size(px(w + 6.0), px(h + 6.0)),
+                    );
+                    window.paint_quad(
+                        fill(glow, ca(ACCENT, (62.0 * glow_amt) as u8))
+                            .corner_radii(Corners::all(px(13.))),
+                    );
+
+                    let body = if launch_down {
                         c(ACCENT_DARK)
                     } else {
-                        lerp_color(ACCENT, ACCENT_HOT, 0.4 * launch_hover)
+                        lerp_color(ACCENT, ACCENT_HOT, 0.55 * launch_hover)
                     };
-                    window.paint_quad(fill(rect, color).corner_radii(Corners::all(px(8.))));
-                    paint_outline(
-                        window,
-                        rect,
-                        8.0,
-                        ca(WHITE, if launch_down { 14 } else { 26 }),
+                    window.paint_quad(fill(rect, body).corner_radii(Corners::all(px(10.))));
+
+                    let hi = Bounds::new(
+                        point(px(left + 9.0), px(top + 1.5)),
+                        size(px((w - 18.0).max(0.0)), px(1.2)),
                     );
+                    window.paint_quad(fill(hi, ca(WHITE, 72)).corner_radii(Corners::all(px(0.6))));
+
+                    if launch_hover > 0.02 && !launch_down {
+                        let phase = ((now * 0.9) % 1.0) as f32;
+                        let band_w = 18.0;
+                        let bx = left + 5.0 + (w - band_w - 10.0) * phase;
+                        let band = Bounds::new(
+                            point(px(bx), px(top + 2.5)),
+                            size(px(band_w), px(h - 5.0)),
+                        );
+                        window.paint_quad(
+                            fill(band, ca(WHITE, (26.0 * launch_hover) as u8))
+                                .corner_radii(Corners::all(px(6.))),
+                        );
+                    }
+                    paint_outline(window, rect, 10.0, ca(WHITE, if launch_down { 20 } else { 54 }));
                 },
             )
             .absolute()
@@ -2168,12 +1914,11 @@ impl PhoenixLauncherApp {
                 |_, _, _| (),
                 |bounds, _, window, _| {
                     let left = bounds.origin.x.as_f32();
-                    let top = bounds.origin.y.as_f32();
-                    let cy = top + bounds.size.height.as_f32() * 0.5;
+                    let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
                     let mut path = PathBuilder::fill();
-                    path.move_to(point(px(left + 1.0), px(cy - 4.4)));
-                    path.line_to(point(px(left + 1.0), px(cy + 4.4)));
-                    path.line_to(point(px(left + 8.2), px(cy)));
+                    path.move_to(point(px(left + 1.0), px(cy - 4.2)));
+                    path.line_to(point(px(left + 1.0), px(cy + 4.2)));
+                    path.line_to(point(px(left + 7.8), px(cy)));
                     path.close();
                     if let Ok(path) = path.build() {
                         window.paint_path(path, c(WHITE));
@@ -2181,17 +1926,17 @@ impl PhoenixLauncherApp {
                 },
             )
             .w(px(9.))
-            .h(px(10.))
+            .h(px(9.))
             .flex_none();
 
-            let content_shift = if launch_down { 1.0 } else { 0.0 };
+            let content_shift = if launch_down { 1.5 } else { 0.0 };
             let launch_button = div()
                 .id("phoenix_launch")
                 .absolute()
-                .right(px(0.))
-                .top(px(2.))
-                .w(px(92.))
-                .h(px(30.))
+                .right(px(6.))
+                .top(px(8.))
+                .w(px(108.))
+                .h(px(40.))
                 .cursor_pointer()
                 .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                     if this.launch_mode().is_none() {
@@ -2243,114 +1988,159 @@ impl PhoenixLauncherApp {
                         .left(px(0.))
                         .right(px(0.))
                         .top(px(content_shift))
-                        .h(px(30.))
+                        .h(px(40.))
                         .flex()
                         .flex_row()
                         .items_center()
                         .justify_center()
-                        .gap(px(6.))
+                        .gap(px(7.))
                         .child(play_icon)
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .font_family(platform::MONO_FONT)
+                                .text_size(px(11.5))
+                                .font_weight(FontWeight::BOLD)
                                 .line_height(relative(1.))
                                 .text_color(c(WHITE))
-                                .child("Launch"),
+                                .child("LAUNCH"),
                         ),
                 );
             row = row.child(launch_button);
         }
-
         row
     }
 
-    fn render_log(&self) -> impl IntoElement {
-        let mut content = div()
+    // -----------------------------------------------------------------------
+    // Activity card: HUD console log
+    // -----------------------------------------------------------------------
+    fn render_activity(&self, now: f64) -> impl IntoElement {
+        let shell = canvas(
+            |_, _, _| (),
+            |bounds, _, window, _| paint_hud_panel(window, bounds, 14.0),
+        )
+        .absolute()
+        .inset_0();
+
+        let count = self.log.len();
+        let header = div()
             .w_full()
-            .min_h_full()
             .flex()
-            .flex_col()
-            .gap(px(6.));
-        if self.log.is_empty() {
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(hud_label("ACTIVITY"))
+            .child(
+                div()
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(9.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(0x6E6EA0))
+                    .line_height(relative(1.))
+                    .child(format!(
+                        "{count:02} {}",
+                        if count == 1 { "ENTRY" } else { "ENTRIES" }
+                    )),
+            );
+
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .overflow_hidden()
+            .rounded(px(14.))
+            .child(shell)
+            .child(
+                div()
+                    .relative()
+                    .size_full()
+                    .px(px(13.))
+                    .pt(px(11.))
+                    .pb(px(10.))
+                    .flex()
+                    .flex_col()
+                    .child(header)
+                    .child(
+                        div()
+                            .mt(px(8.))
+                            .relative()
+                            .flex_1()
+                            .min_h_0()
+                            .w_full()
+                            .child(self.render_log(now))
+                            .child(self.render_scrollbar()),
+                    ),
+            )
+    }
+
+    fn render_log(&self, now: f64) -> impl IntoElement {
+        let mut content = div().w_full().min_h_full().flex().flex_col().gap(px(7.));
+        for entry in &self.log {
             content = content.child(
                 div()
-                    .pt(px(2.))
-                    .text_size(px(11.5))
-                    .text_color(c(0x74717D))
-                    .line_height(relative(1.3))
-                    .child("No activity yet"),
+                    .w_full()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .child(
+                        div()
+                            .w(px(42.))
+                            .flex_none()
+                            .pt(px(1.5))
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(9.))
+                            .text_color(c(0x5C5C8C))
+                            .line_height(relative(1.))
+                            .child(entry.time.clone()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(1.5))
+                            .w(px(2.5))
+                            .h(px(11.))
+                            .flex_none()
+                            .rounded(px(1.25))
+                            .bg(c(entry.tag.color())),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .ml(px(7.))
+                            .text_size(px(11.5))
+                            .line_height(relative(1.25))
+                            .text_color(c(entry.tag.text_color()))
+                            .whitespace_normal()
+                            .child(entry.text.clone()),
+                    ),
             );
-        } else {
-            for entry in &self.log {
-                content = content.child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .flex_row()
-                        .items_start()
-                        .child(
-                            div()
-                                .w(px(44.))
-                                .flex_none()
-                                .pt(px(2.2))
-                                .text_size(px(9.5))
-                                .font_family(platform::MONO_FONT)
-                                .text_color(c(0x6A6774))
-                                .line_height(relative(1.))
-                                .child(entry.time.clone()),
-                        )
-                        .child(
-                            div()
-                                .mt(px(5.))
-                                .ml(px(5.))
-                                .w(px(5.))
-                                .h(px(5.))
-                                .flex_none()
-                                .rounded(px(2.5))
-                                .bg(c(entry.tag.color())),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .ml(px(5.))
-                                .text_size(px(11.5))
-                                .line_height(relative(1.32))
-                                .text_color(c(entry.tag.text_color()))
-                                .whitespace_normal()
-                                .child(entry.text.clone()),
-                        ),
-                );
-            }
         }
 
-        // Quiet empty-state mark for the calm idle state so the card never
-        // reads as a blank void in a fresh session.
+        // Idle-state emblem so the console never looks empty.
         if self.log.len() <= 1 {
+            let pulse_a = 0.55 + 0.35 * ((now * 2.1).sin() as f32 * 0.5 + 0.5);
             let mark = canvas(
                 |_, _, _| (),
-                |bounds, _, window, _| {
+                move |bounds, _, window, _| {
                     let left = bounds.origin.x.as_f32();
                     let top = bounds.origin.y.as_f32();
                     let w = bounds.size.width.as_f32();
                     let h = bounds.size.height.as_f32();
-                    window.paint_quad(
-                        fill(bounds, c(0x18181F)).corner_radii(Corners::all(px(8.))),
-                    );
-                    paint_outline(window, bounds, 8.0, c(0x26262E));
+                    let cx = left + w * 0.5;
+                    let cy = top + h * 0.5;
+                    paint_radial_glow(window, cx, cy, h * 0.62, ca(ACCENT_HOT, 255), 8);
                     paint_ghost(
                         window,
-                        left + w * 0.5,
-                        top + h * 0.5,
-                        h * 0.62,
-                        c(0x6C6884),
-                        c(0x18181F),
+                        cx,
+                        cy,
+                        h * 0.7,
+                        ca(ACCENT_HOT, (pulse_a * 255.0) as u8),
+                        c(CARD),
                     );
                 },
             )
-            .w(px(28.))
-            .h(px(28.))
+            .w(px(34.))
+            .h(px(34.))
             .flex_none();
             content = content.child(
                 div()
@@ -2364,11 +2154,12 @@ impl PhoenixLauncherApp {
                     .child(mark)
                     .child(
                         div()
-                            .text_size(px(10.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(0x74717E))
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(9.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(0x5C5C8C))
                             .line_height(relative(1.))
-                            .child("Live updates appear here"),
+                            .child("AWAITING SIGNAL"),
                     ),
             );
         }
@@ -2384,10 +2175,10 @@ impl PhoenixLauncherApp {
     fn render_scrollbar(&self) -> impl IntoElement {
         let track_clear: Hsla = ca(TRACK, 0).into();
         let border_clear: Hsla = ca(BORDER, 0).into();
-        let thumb_idle = ca(MUTED, 140);
-        let thumb_hover = ca(MUTED, 255);
-        let thumb_active = ca(MUTED, 230);
-        let track_hover_bg: Hsla = ca(MUTED, 38).into();
+        let thumb_idle = ca(ACCENT_HOT, 120);
+        let thumb_hover = ca(ACCENT_HOT, 255);
+        let thumb_active = ca(ACCENT_HOT, 220);
+        let track_hover_bg: Hsla = ca(ACCENT_HOT, 30).into();
         Scrollbar::vertical(&self.log_scroll)
             .id("phoenix_activity_scrollbar")
             .viewport_from_layout()
@@ -2439,32 +2230,45 @@ impl PhoenixLauncherApp {
             })
     }
 
-    fn render_discord(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    // -----------------------------------------------------------------------
+    // Footer: developer credit and animated Instagram button
+    // -----------------------------------------------------------------------
+    fn render_footer(&self, _now: f64, cx: &mut Context<Self>) -> impl IntoElement {
         let hover = self.discord_hover_tween.value;
         let down = self.discord_down;
+
         let button_canvas = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
-                let y_offset = if down { 1.0 } else { 0.0 };
-                let rect = Bounds::new(
-                    point(
-                        px(bounds.origin.x.as_f32()),
-                        px(bounds.origin.y.as_f32() + y_offset),
-                    ),
-                    bounds.size,
-                );
+                let left = bounds.origin.x.as_f32();
+                let top = bounds.origin.y.as_f32() + if down { 1.0 } else { 0.0 };
+                let w = bounds.size.width.as_f32();
+                let h = bounds.size.height.as_f32();
+                let rect = Bounds::new(point(px(left), px(top)), size(px(w), px(h)));
+
+                if hover > 0.02 && !down {
+                    let glow = Bounds::new(
+                        point(px(left - 3.0), px(top - 3.0)),
+                        size(px(w + 6.0), px(h + 6.0)),
+                    );
+                    window.paint_quad(
+                        fill(glow, ca(0xE1306C, (64.0 * hover) as u8))
+                            .corner_radii(Corners::all(px(13.))),
+                    );
+                }
+
                 let bg = if down {
-                    c(ACCENT_DARK)
+                    c(0x7A1E4C)
                 } else {
-                    lerp_color(0x18181E, 0x202028, hover)
+                    lerp_color(0x101024, 0x2A1238, hover)
                 };
-                window.paint_quad(fill(rect, bg).corner_radii(Corners::all(px(8.0))));
+                window.paint_quad(fill(rect, bg).corner_radii(Corners::all(px(10.))));
                 let border = if down {
-                    c(ACCENT_DARK)
+                    c(0xF58529)
                 } else {
-                    lerp_color(0x26262F, 0x3A3A46, hover)
+                    lerp_color(0x23234A, 0xE1306C, hover)
                 };
-                paint_outline(window, rect, 8.0, border);
+                paint_outline(window, rect, 10.0, border);
             },
         )
         .absolute()
@@ -2475,26 +2279,27 @@ impl PhoenixLauncherApp {
         } else {
             lerp_color(MUTED, TEXT, hover)
         };
-        let clyde = canvas(
+        let icon = canvas(
             |_, _, _| (),
-            |bounds, _, window, _| {
+            move |bounds, _, window, _| {
                 let left = bounds.origin.x.as_f32();
                 let top = bounds.origin.y.as_f32();
                 let side = bounds.size.width.as_f32().min(bounds.size.height.as_f32());
-                paint_discord_mark(window, left, top, side, c(WHITE));
+                paint_instagram_mark(window, left, top, side, fg);
             },
         )
-        .w(px(18.))
-        .h(px(18.))
+        .w(px(16.))
+        .h(px(16.))
         .flex_none();
 
-        div()
-            .id("phoenix_discord")
+        let instagram = div()
+            .id("ghost_instagram")
             .relative()
-            .w(px(118.))
+            .w(px(112.))
             .h(px(34.))
+            .flex_none()
             .cursor_pointer()
-            .tooltip(|window, cx| Tooltip::new("Join our Discord server").build(window, cx))
+            .tooltip(|window, cx| Tooltip::new("Open Instagram — @appuz.404").build(window, cx))
             .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                 if this.discord_hovered != *hovered {
                     this.discord_hovered = *hovered;
@@ -2528,19 +2333,17 @@ impl PhoenixLauncherApp {
                 }),
             )
             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                // ShellExecuteW pumps its own message loop; running it inside
-                // the GPUI event handler re-enters App while the input event
-                // still holds a mutable borrow. Keep it on a detached thread
-                // and feed any failure back through the event channel.
+                // ShellExecuteW pumps its own message loop; keep it on a
+                // detached thread and report failures through the event channel.
                 let ev_tx = this.ev_tx.clone();
                 std::thread::spawn(move || {
-                    if let Err(err) = backend::open_url(backend::DISCORD_URL) {
+                    if let Err(err) = backend::open_url(backend::INSTAGRAM_URL) {
                         let _ = ev_tx.send(Event::Log(
                             LogTag::Err,
-                            format!("Could not open Discord ({err})"),
+                            format!("Could not open Instagram ({err})"),
                         ));
                         let _ = ev_tx.send(Event::Notice {
-                            text: "Could not open Discord".to_owned(),
+                            text: "Could not open Instagram".to_owned(),
                             level: NoticeLevel::Err,
                         });
                     }
@@ -2559,17 +2362,94 @@ impl PhoenixLauncherApp {
                     .flex_row()
                     .items_center()
                     .justify_center()
-                    .gap(px(8.))
-                    .child(clyde)
+                    .gap(px(7.))
+                    .child(icon)
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(px(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
                             .line_height(relative(1.))
                             .text_color(fg)
-                            .child("Discord"),
+                            .child("Instagram"),
                     ),
+            );
+
+        let credit = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.))
+            .child(
+                div()
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(c(ACCENT_HOT))
+                    .line_height(relative(1.))
+                    .child(format!("DEV // {DEV_NAME}")),
             )
+            .child(
+                div()
+                    .w(px(3.))
+                    .h(px(3.))
+                    .flex_none()
+                    .rounded(px(1.5))
+                    .bg(c(0x34345E)),
+            )
+            .child(
+                div()
+                    .id("ghost_github")
+                    .cursor_pointer()
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(9.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(relative(1.))
+                    .text_color(c(0x6E6EA0))
+                    .hover(|s| s.text_color(c(TEXT)))
+                    .tooltip(|window, cx| Tooltip::new("Open GitHub profile").build(window, cx))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        let ev_tx = this.ev_tx.clone();
+                        std::thread::spawn(move || {
+                            if let Err(err) = backend::open_url(DEV_URL) {
+                                let _ = ev_tx.send(Event::Log(
+                                    LogTag::Err,
+                                    format!("Could not open GitHub ({err})"),
+                                ));
+                            }
+                        });
+                        cx.notify();
+                    }))
+                    .child("github.com/punisher-303"),
+            );
+
+        div()
+            .w_full()
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(credit)
+            .child(instagram)
+    }
+
+    // -----------------------------------------------------------------------
+    // Main page: header, mode selector, command bar, activity log, footer
+    // -----------------------------------------------------------------------
+    fn render_main(&self, now: f64, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .px(px(16.))
+            .pt(px(12.))
+            .pb(px(12.))
+            .gap(px(10.))
+            .child(self.render_header(now))
+            .child(self.render_selector(cx))
+            .child(self.render_command(now, cx))
+            .child(self.render_activity(now))
+            .child(self.render_footer(now, cx))
     }
 }
 
@@ -2584,6 +2464,14 @@ impl Render for PhoenixLauncherApp {
             .bg(c(BG))
             .overflow_hidden()
             .font_family(platform::UI_FONT)
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, _| paint_backdrop(window, bounds, now),
+                )
+                .absolute()
+                .inset_0(),
+            )
             .child(self.render_titlebar())
             .child(
                 div()
@@ -2621,12 +2509,6 @@ fn paint_outline(window: &mut Window, bounds: Bounds<Pixels>, radius: f32, color
         color,
         BorderStyle::Solid,
     ));
-}
-
-/// Standard card shell: flat surface with a hairline border.
-fn paint_panel(window: &mut Window, bounds: Bounds<Pixels>, radius: f32) {
-    window.paint_quad(fill(bounds, c(CARD)).corner_radii(Corners::all(px(radius))));
-    paint_outline(window, bounds, radius, c(BORDER));
 }
 
 fn paint_circle(window: &mut Window, cx: f32, cy: f32, radius: f32, color: Rgba) {
@@ -2775,46 +2657,157 @@ fn paint_ghost(
     }
 }
 
-/// Fill the Discord mark from its 24x24 vector design box into a square icon
-/// cell. Matches the padding the old 128 px bitmap had once drawn at 22 px,
-/// while staying sharp at any size and DPI through anti-aliased path filling.
-fn paint_discord_mark(
+/// Soft multi-layer glow disc used behind emblems and buttons.
+fn paint_radial_glow(
     window: &mut Window,
-    origin_x: f32,
-    origin_y: f32,
-    size: f32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
     color: Rgba,
+    layers: u32,
 ) {
-    let scale = size / 25.8;
-    let left = origin_x + (size - 24.0 * scale) * 0.5;
-    let top = origin_y + (size - 24.0 * scale) * 0.5;
-    let map = |x: f32, y: f32| point(px(left + x * scale), px(top + y * scale));
-    let mut path = PathBuilder::fill();
-    for command in DISCORD_MARK {
-        match *command {
-            DiscordCmd::Move(x, y) => path.move_to(map(x, y)),
-            DiscordCmd::Curve(c1x, c1y, c2x, c2y, x, y) => {
-                path.cubic_bezier_to(map(x, y), map(c1x, c1y), map(c2x, c2y));
-            }
-            DiscordCmd::Close => path.close(),
-        }
-    }
-    if let Ok(path) = path.build() {
-        window.paint_path(path, color);
+    for i in (1..=layers).rev() {
+        let frac = i as f32 / layers as f32;
+        let col = Rgba {
+            a: color.a * 0.085,
+            ..color
+        };
+        paint_circle(window, cx, cy, radius * frac, col);
     }
 }
 
-fn section_title(text: &'static str) -> Div {
+/// Pair of tiny L-shaped HUD brackets at each corner of a panel.
+fn paint_brackets(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    inset: f32,
+    len: f32,
+    thickness: f32,
+    color: Rgba,
+) {
+    if color.a <= 0.004 {
+        return;
+    }
+    let l = bounds.origin.x.as_f32() + inset;
+    let t = bounds.origin.y.as_f32() + inset;
+    let r = bounds.origin.x.as_f32() + bounds.size.width.as_f32() - inset;
+    let b = bounds.origin.y.as_f32() + bounds.size.height.as_f32() - inset;
+    for (x, y, sx, sy) in [
+        (l, t, 1.0, 1.0),
+        (r, t, -1.0, 1.0),
+        (l, b, 1.0, -1.0),
+        (r, b, -1.0, -1.0),
+    ] {
+        let hx = if sx > 0.0 { x } else { x - len };
+        window.paint_quad(fill(
+            Bounds::new(point(px(hx), px(y - thickness * 0.5)), size(px(len), px(thickness))),
+            color,
+        ));
+        let vy = if sy > 0.0 { y } else { y - len };
+        window.paint_quad(fill(
+            Bounds::new(point(px(x - thickness * 0.5), px(vy)), size(px(thickness), px(len))),
+            color,
+        ));
+    }
+}
+
+/// Shared HUD card shell: dark surface, hairline border, accent brackets.
+fn paint_hud_panel(window: &mut Window, bounds: Bounds<Pixels>, radius: f32) {
+    window.paint_quad(fill(bounds, c(CARD)).corner_radii(Corners::all(px(radius))));
+    paint_outline(window, bounds, radius, c(0x20204A));
+    paint_brackets(window, bounds, radius * 0.55, 8.0, 1.4, ca(ACCENT_HOT, 120));
+}
+
+/// Full-window ambient backdrop: drifting violet and cyan glows, a faint
+/// blueprint grid and one slow scan line.
+fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, now: f64) {
+    window.paint_quad(fill(bounds, c(BG)));
+    let left = bounds.origin.x.as_f32();
+    let top = bounds.origin.y.as_f32();
+    let w = bounds.size.width.as_f32();
+    let h = bounds.size.height.as_f32();
+
+    let gx = left + w * (0.22 + 0.06 * (now * 0.33).sin() as f32);
+    let gy = top + h * (0.10 + 0.03 * (now * 0.27).cos() as f32);
+    paint_radial_glow(window, gx, gy, w * 0.62, ca(ACCENT, 255), 12);
+
+    let cx2 = left + w * (0.86 + 0.05 * (now * 0.23).cos() as f32);
+    let cy2 = top + h * (0.88 + 0.04 * (now * 0.31).sin() as f32);
+    paint_radial_glow(window, cx2, cy2, w * 0.55, ca(CYAN, 255), 10);
+
+    // Blueprint grid.
+    let step = 34.0;
+    let grid_color = ca(ACCENT_HOT, 12);
+    let mut x = left + 8.0;
+    while x < left + w {
+        window.paint_quad(fill(
+            Bounds::new(point(px(x), px(top)), size(px(1.0), px(h))),
+            grid_color,
+        ));
+        x += step;
+    }
+    let mut y = top + 10.0;
+    while y < top + h {
+        window.paint_quad(fill(
+            Bounds::new(point(px(left), px(y)), size(px(w), px(1.0))),
+            grid_color,
+        ));
+        y += step;
+    }
+
+    // Slow scan line.
+    let scan = ((now * 22.0) % (h as f64)) as f32;
+    window.paint_quad(fill(
+        Bounds::new(point(px(left), px(top + scan)), size(px(w), px(1.0))),
+        ca(CYAN, 28),
+    ));
+}
+
+/// Instagram glyph: rounded-square camera outline, lens ring and corner dot.
+fn paint_instagram_mark(
+    window: &mut Window,
+    origin_x: f32,
+    origin_y: f32,
+    side: f32,
+    color: Rgba,
+) {
+    let pad = side * 0.06;
+    let rect = Bounds::new(
+        point(px(origin_x + pad), px(origin_y + pad)),
+        size(px(side - pad * 2.0), px(side - pad * 2.0)),
+    );
+    paint_outline(window, rect, side * 0.28, color);
+    let cx = origin_x + side * 0.5;
+    let cy = origin_y + side * 0.5;
+    paint_arc(window, cx, cy, side * 0.22, side * 0.13, 0.0, TAU, color);
+    paint_circle(
+        window,
+        origin_x + side * 0.74,
+        origin_y + side * 0.26,
+        side * 0.075,
+        color,
+    );
+}
+
+fn hud_label(text: &'static str) -> Div {
     div()
-        .h(px(12.))
         .flex()
         .flex_row()
         .items_center()
+        .gap(px(6.))
         .child(
             div()
-                .text_size(px(9.5))
+                .w(px(4.))
+                .h(px(9.))
+                .rounded(px(2.))
+                .bg(c(ACCENT_HOT)),
+        )
+        .child(
+            div()
+                .font_family(platform::MONO_FONT)
+                .text_size(px(9.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(0x7C7986))
+                .text_color(c(0x8E8EC2))
                 .line_height(relative(1.))
                 .child(text),
         )
@@ -3145,7 +3138,7 @@ fn main() {
                 }),
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(404.), px(456.)),
+                    size(px(424.), px(500.)),
                     cx,
                 ))),
                 focus: true,

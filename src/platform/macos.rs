@@ -14,7 +14,7 @@ pub const CLIENT_DISPLAY_NAME: &str = "Discord.app";
 pub const CLIENT_REL_PATH: &str = "Discord.app/Contents/MacOS/Discord";
 pub const PHOENIX_MANIFEST_URL: &str =
     "https://updates.discord.com/distributions/phoenix/manifests/latest?channel=stable&platform=osx&arch=x64";
-pub const UI_FONT: &str = "Helvetica Neue";
+pub const UI_FONT: &str = "Avenir Next";
 pub const MONO_FONT: &str = "Menlo";
 pub const TITLEBAR_LEFT_INSET: f32 = 76.0;
 pub const CUSTOM_WINDOW_CONTROLS: bool = false;
