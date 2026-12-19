@@ -1482,9 +1482,19 @@ impl PhoenixLauncherApp {
                     point(px(cx - side * 0.5), px(cy - side * 0.5)),
                     size(px(side), px(side)),
                 );
-                window.paint_quad(fill(rect, c(PANEL)).corner_radii(Corners::all(px(4.))));
-                paint_outline(window, rect, 4.0, c(LINE));
-                paint_ghost(window, cx, cy, 28.0, c(ACCENT), c(PANEL));
+                let x = rect.origin.x.as_f32();
+                let y = rect.origin.y.as_f32();
+                paint_shadow(window, rect, 5.0, 7.0, 3.0, 70);
+                let lip = Bounds::new(point(px(x), px(y + 2.5)), size(px(side), px(side)));
+                window.paint_quad(fill(lip, c(0x03050A)).corner_radii(Corners::all(px(5.))));
+                let face = Bounds::new(point(px(x), px(y)), size(px(side), px(side - 2.5)));
+                paint_vgrad(window, face, 5.0, c(0x18222F), c(0x0A0F15));
+                paint_outline(window, face, 5.0, ca(ACCENT, 70));
+                let hl = Bounds::new(point(px(x + 5.0), px(y + 1.0)), size(px(side - 10.0), px(1.0)));
+                window.paint_quad(fill(hl, ca(WHITE, 40)));
+                paint_circle(window, cx, cy - 1.0, 15.0, ca(ACCENT, 22));
+                paint_circle(window, cx, cy - 1.0, 10.0, ca(ACCENT, 16));
+                paint_ghost(window, cx, cy - 1.0, 28.0, c(ACCENT), c(0x121A25));
             },
         )
         .w(px(48.))
@@ -1585,31 +1595,59 @@ impl PhoenixLauncherApp {
                     let top = bounds.origin.y.as_f32();
                     let h = bounds.size.height.as_f32();
 
-                    let base = if enabled {
-                        lerp_color(0x10161F, 0x211A10, sel)
+                    let base_top = if enabled {
+                        lerp_rgba(c(0x151E2B), c(0x3A2A12), sel)
                     } else {
-                        c(0x0C1016)
+                        c(0x0D1219)
                     };
-                    window.paint_quad(fill(bounds, base).corner_radii(Corners::all(px(4.))));
+                    let base_bottom = if enabled {
+                        lerp_rgba(c(0x0A0F16), c(0x1D1508), sel)
+                    } else {
+                        c(0x080C12)
+                    };
+                    let face = Bounds::new(
+                        point(px(left), px(top)),
+                        size(px(bounds.size.width.as_f32()), px((h - 2.5).max(1.0))),
+                    );
+                    // Halo and shadow make the tile float above the backdrop.
+                    if enabled {
+                        paint_glow(window, face, 5.0, 8.0, ACCENT, (sel * 70.0) as u8);
+                    }
+                    paint_shadow(window, bounds, 5.0, 7.0, 3.0, 60);
+                    let lip = Bounds::new(point(px(left), px(top + 2.5)), size(px(bounds.size.width.as_f32()), px(h)));
+                    window.paint_quad(fill(lip, c(0x03050A)).corner_radii(Corners::all(px(5.))));
+                    paint_vgrad(window, face, 5.0, base_top, base_bottom);
                     if hover_amt > 0.0 {
                         window.paint_quad(
-                            fill(bounds, ca(WHITE, 9)).corner_radii(Corners::all(px(4.))),
+                            fill(face, ca(WHITE, 10)).corner_radii(Corners::all(px(5.))),
                         );
                     }
+                    // Top gloss band like a game menu tile.
+                    let gloss = Bounds::new(
+                        point(px(left + 3.0), px(top + 1.0)),
+                        size(px((bounds.size.width.as_f32() - 6.0).max(0.0)), px(20.0)),
+                    );
+                    window.paint_quad(
+                        fill(gloss, ca(WHITE, (10.0 + sel * 8.0) as u8))
+                            .corner_radii(Corners::all(px(4.))),
+                    );
+                    let hl = Bounds::new(point(px(left + 5.0), px(top + 1.0)), size(px((bounds.size.width.as_f32() - 10.0).max(0.0)), px(1.0)));
+                    window.paint_quad(fill(hl, ca(WHITE, (28.0 + sel * 50.0) as u8)));
                     let border = if enabled {
-                        lerp_color(LINE, ACCENT, sel.max(hover_amt * 0.5))
+                        lerp_color(0x2A3A4E, ACCENT, sel.max(hover_amt * 0.5))
                     } else {
                         c(0x18202B)
                     };
-                    paint_outline(window, bounds, 4.0, border);
+                    paint_outline(window, face, 5.0, border);
 
                     // Left accent bar marks the active card.
                     if sel > 0.01 {
                         let bar = Bounds::new(
-                            point(px(left + 1.0), px(top + 8.0)),
-                            size(px(2.5), px((h - 16.0).max(0.0) * sel * dim)),
+                            point(px(left + 3.0), px(top + 9.0)),
+                            size(px(3.0), px((h - 19.0).max(0.0) * sel * dim)),
                         );
-                        window.paint_quad(fill(bar, c(ACCENT)));
+                        paint_glow(window, bar, 1.5, 4.0, ACCENT, (sel * 90.0) as u8);
+                        window.paint_quad(fill(bar, c(ACCENT)).corner_radii(Corners::all(px(1.5))));
                     }
                 },
             )
@@ -1651,19 +1689,20 @@ impl PhoenixLauncherApp {
                 .id(id_str)
                 .relative()
                 .flex_1()
-                .h(px(60.))
-                .rounded(px(4.))
+                .h(px(64.))
+                .rounded(px(5.))
                 .overflow_hidden()
                 .child(shell)
                 .child(
                     div()
                         .absolute()
                         .inset_0()
+                        .pb(px(2.5))
                         .flex()
                         .flex_row()
                         .items_center()
                         .gap(px(10.))
-                        .pl(px(13.))
+                        .pl(px(15.))
                         .pr(px(10.))
                         .child(radio)
                         .child(
@@ -1742,14 +1781,12 @@ impl PhoenixLauncherApp {
                 let top = bounds.origin.y.as_f32();
                 let w = bounds.size.width.as_f32();
                 let h = bounds.size.height.as_f32();
-                let fill_color = if notice_on { ca(WARN, 16) } else { c(PANEL) };
-                window.paint_quad(fill(bounds, fill_color).corner_radii(Corners::all(px(4.))));
-                paint_outline(
-                    window,
-                    bounds,
-                    4.0,
-                    if notice_on { ca(WARN, 170) } else { c(LINE) },
-                );
+                paint_panel_raised(window, bounds, 5.0, 0x141D29, 0x0A0F16);
+                if notice_on {
+                    window.paint_quad(fill(bounds, ca(WARN, 18)).corner_radii(Corners::all(px(5.))));
+                    paint_glow(window, bounds, 5.0, 8.0, WARN, 55);
+                    paint_outline(window, bounds, 5.0, ca(WARN, 170));
+                }
 
                 let cy = top + h * 0.5 - if has_progress { 4.0 } else { 0.0 };
                 let dx = left + 16.0;
@@ -1769,11 +1806,14 @@ impl PhoenixLauncherApp {
                     let tx = left + 12.0;
                     let tw = (w - 24.0).max(0.0);
                     let ty = top + h - 8.0;
-                    let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(2.0)));
-                    window.paint_quad(fill(track, c(0x1A2430)));
+                    let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(3.0)));
+                    window.paint_quad(fill(track, c(0x141C26)).corner_radii(Corners::all(px(1.5))));
+                    let tshadow = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(1.0)));
+                    window.paint_quad(fill(tshadow, ca(0x000000, 120)));
                     let fw = (tw * progress_t).max(2.0).min(tw);
-                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(2.0)));
-                    window.paint_quad(fill(bar, c(ACCENT)));
+                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(3.0)));
+                    paint_glow(window, bar, 1.5, 5.0, ACCENT, 80);
+                    paint_vgrad(window, bar, 1.5, c(ACCENT_HOT), c(ACCENT));
                 }
             },
         )
@@ -1812,21 +1852,29 @@ impl PhoenixLauncherApp {
             let button_canvas = canvas(
                 |_, _, _| (),
                 move |bounds, _, window, _| {
-                    let left = bounds.origin.x.as_f32();
-                    let top = bounds.origin.y.as_f32() + if launch_down { 1.0 } else { 0.0 };
-                    let rect = Bounds::new(
-                        point(px(left), px(top)),
-                        bounds.size,
-                    );
-                    let body = if launch_down {
-                        c(ACCENT_DARK)
+                    let shift = if launch_down { 1.6 } else { 0.0 };
+                    let (face_top, face_bottom, lip) = if launch_down {
+                        (c(0xD27A1E), c(0x9C540C), c(0x5E2E04))
                     } else {
-                        lerp_color(ACCENT, ACCENT_HOT, launch_hover)
+                        (
+                            lerp_rgba(c(0xFFC27C), c(0xFFE0B8), launch_hover * 0.9),
+                            lerp_rgba(c(0xE9871F), c(0xFFA13D), launch_hover * 0.7),
+                            lerp_color(0x7A3C05, 0x9C5208, launch_hover),
+                        )
                     };
-                    window.paint_quad(fill(rect, body).corner_radii(Corners::all(px(4.))));
-                    if launch_hover > 0.02 && !launch_down {
-                        paint_outline(window, rect, 4.0, ca(WHITE, (70.0 * launch_hover) as u8));
-                    }
+                    let glow = (34.0 + launch_hover * 80.0) as u8 * if launch_down { 0 } else { 1 };
+                    paint_button_3d(
+                        window,
+                        bounds,
+                        5.0,
+                        face_top,
+                        face_bottom,
+                        lip,
+                        shift,
+                        (34.0 + launch_hover * 16.0) as u8,
+                        glow,
+                        ACCENT,
+                    );
                 },
             )
             .absolute()
@@ -1851,14 +1899,13 @@ impl PhoenixLauncherApp {
             .h(px(9.))
             .flex_none();
 
-            let content_shift = if launch_down { 1.0 } else { 0.0 };
             let launch_button = div()
                 .id("phoenix_launch")
                 .absolute()
                 .right(px(7.))
-                .top(px(7.))
+                .top(px(6.))
                 .w(px(104.))
-                .h(px(40.))
+                .h(px(42.))
                 .cursor_pointer()
                 .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                     if this.launch_mode().is_none() {
@@ -1909,8 +1956,8 @@ impl PhoenixLauncherApp {
                         .absolute()
                         .left(px(0.))
                         .right(px(0.))
-                        .top(px(content_shift))
-                        .h(px(40.))
+                        .top(px(if launch_down { 0.4 } else { -1.6 }))
+                        .h(px(42.))
                         .flex()
                         .flex_row()
                         .items_center()
@@ -1939,8 +1986,7 @@ impl PhoenixLauncherApp {
         let shell = canvas(
             |_, _, _| (),
             |bounds, _, window, _| {
-                window.paint_quad(fill(bounds, c(PANEL)).corner_radii(Corners::all(px(4.))));
-                paint_outline(window, bounds, 4.0, c(LINE));
+                paint_panel_recessed(window, bounds, 5.0, 0x070A0F, 0x10171F);
             },
         )
         .absolute()
@@ -2142,22 +2188,25 @@ impl PhoenixLauncherApp {
         let button_canvas = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
-                let left = bounds.origin.x.as_f32();
-                let top = bounds.origin.y.as_f32() + if down { 1.0 } else { 0.0 };
-                let w = bounds.size.width.as_f32();
-                let h = bounds.size.height.as_f32();
-                let rect = Bounds::new(point(px(left), px(top)), size(px(w), px(h)));
-                let bg = if down {
-                    c(0x2A1720)
+                let (face_top, face_bottom) = if down {
+                    (c(0x241420), c(0x140C12))
                 } else {
-                    lerp_color(0x0F141C, 0x1D1219, hover)
+                    (
+                        lerp_color(0x18212D, 0x30202C, hover),
+                        lerp_color(0x0A0F16, 0x170E15, hover),
+                    )
                 };
-                window.paint_quad(fill(rect, bg).corner_radii(Corners::all(px(4.))));
-                paint_outline(
+                paint_button_3d(
                     window,
-                    rect,
-                    4.0,
-                    lerp_color(LINE, 0xE0437F, hover),
+                    bounds,
+                    5.0,
+                    face_top,
+                    face_bottom,
+                    c(0x03050A),
+                    if down { 1.4 } else { 0.0 },
+                    (22.0 + hover * 10.0) as u8,
+                    (hover * 80.0) as u8,
+                    0xE0437F,
                 );
             },
         )
@@ -2242,8 +2291,8 @@ impl PhoenixLauncherApp {
                     .absolute()
                     .left(px(0.))
                     .right(px(0.))
-                    .top(px(if down { 1.0 } else { 0.0 }))
-                    .h(px(32.))
+                    .top(px(if down { 1.4 } else { 0.0 }))
+                    .h(px(29.))
                     .flex()
                     .flex_row()
                     .items_center()
@@ -2351,25 +2400,37 @@ impl PhoenixLauncherApp {
         let shell = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
-                window.paint_quad(fill(bounds, c(PANEL)).corner_radii(Corners::all(px(4.))));
-                paint_outline(window, bounds, 4.0, ca(ACCENT, if ready { 200 } else { 120 }));
                 let left = bounds.origin.x.as_f32();
                 let top = bounds.origin.y.as_f32();
                 let w = bounds.size.width.as_f32();
                 let h = bounds.size.height.as_f32();
+                paint_glow(window, bounds, 5.0, 9.0, ACCENT, if ready { 70 } else { 30 });
+                paint_panel_raised(
+                    window,
+                    bounds,
+                    5.0,
+                    if ready { 0x1E1910 } else { 0x151C26 },
+                    if ready { 0x0E0E13 } else { 0x0A0F16 },
+                );
+                paint_outline(window, bounds, 5.0, ca(ACCENT, if ready { 210 } else { 120 }));
                 let tx = left + 12.0;
                 let tw = (w - 24.0).max(0.0);
-                let ty = top + h - 10.0;
-                let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(3.0)));
-                window.paint_quad(fill(track, c(0x23303F)).corner_radii(Corners::all(px(1.5))));
+                let ty = top + h - 12.0;
+                let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(5.0)));
+                window.paint_quad(fill(track, c(0x0C121A)).corner_radii(Corners::all(px(2.5))));
+                let tshadow = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(1.0)));
+                window.paint_quad(fill(tshadow, ca(0x000000, 150)));
                 let fw = if smooth > 0.0 {
                     (tw * smooth).max(3.0).min(tw)
                 } else {
                     0.0
                 };
                 if fw > 0.0 {
-                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(3.0)));
-                    window.paint_quad(fill(bar, c(ACCENT)).corner_radii(Corners::all(px(1.5))));
+                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(5.0)));
+                    paint_glow(window, bar, 2.5, 6.0, ACCENT, 80);
+                    paint_vgrad(window, bar, 2.5, c(ACCENT_HOT), c(ACCENT_DARK));
+                    let hl = Bounds::new(point(px(tx + 2.0), px(ty + 1.0)), size(px((fw - 4.0).max(0.0)), px(1.0)));
+                    window.paint_quad(fill(hl, ca(WHITE, 90)));
                 }
             },
         )
@@ -2388,17 +2449,54 @@ impl PhoenixLauncherApp {
             format!("{pct}% complete")
         };
 
+        let restart_face = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                paint_button_3d(
+                    window,
+                    bounds,
+                    5.0,
+                    c(0xFFD08F),
+                    c(0xE9871F),
+                    c(0x7A3C05),
+                    0.0,
+                    36,
+                    if ready { 70 } else { 30 },
+                    ACCENT,
+                );
+            },
+        )
+        .absolute()
+        .inset_0();
+
         let restart = div()
             .id("update_restart")
-            .h(px(30.))
-            .px(px(14.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(4.))
-            .bg(c(ACCENT))
+            .relative()
+            .w(px(88.))
+            .h(px(32.))
+            .flex_none()
             .cursor_pointer()
-            .hover(|s| s.bg(c(ACCENT_HOT)))
+            .child(restart_face)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.))
+                    .right(px(0.))
+                    .top(px(0.))
+                    .h(px(29.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .line_height(relative(1.))
+                            .text_color(c(0x1A0F02))
+                            .child("RESTART"),
+                    ),
+            )
             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                 if let Err(err) = backend::apply_launcher_update_and_restart() {
                     let _ = this.ev_tx.send(Event::Log(
@@ -2413,16 +2511,7 @@ impl PhoenixLauncherApp {
                 } else {
                     std::process::exit(0);
                 }
-            }))
-            .child(
-                div()
-                    .font_family(platform::MONO_FONT)
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BOLD)
-                    .line_height(relative(1.))
-                    .text_color(c(0x0A0C10))
-                    .child("RESTART"),
-            );
+            }));
 
         Some(
             div()
@@ -2536,6 +2625,177 @@ fn paint_circle(window: &mut Window, cx: f32, cy: f32, radius: f32, color: Rgba)
         size(px(radius * 2.0), px(radius * 2.0)),
     );
     window.paint_quad(fill(bounds, color).corner_radii(Corners::all(px(radius))));
+}
+
+/// Soft dark drop shadow under a rounded rect, built from a few stacked quads.
+fn paint_shadow(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    spread: f32,
+    offset_y: f32,
+    alpha: u8,
+) {
+    let steps = 3;
+    for i in (1..=steps).rev() {
+        let grow = spread * i as f32 / steps as f32;
+        let a = ((alpha as f32 / i as f32) * 2.0).round().min(255.0) as u8;
+        let rect = Bounds::new(
+            point(
+                px(bounds.origin.x.as_f32() - grow),
+                px(bounds.origin.y.as_f32() - grow + offset_y),
+            ),
+            size(
+                px(bounds.size.width.as_f32() + grow * 2.0),
+                px(bounds.size.height.as_f32() + grow * 2.0),
+            ),
+        );
+        window.paint_quad(fill(rect, ca(0x000000, a)).corner_radii(Corners::all(px(radius + grow))));
+    }
+}
+
+/// Colored halo around a rounded rect (neon glow).
+fn paint_glow(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    spread: f32,
+    color: u32,
+    alpha: u8,
+) {
+    if alpha == 0 {
+        return;
+    }
+    let steps = 3;
+    for i in (1..=steps).rev() {
+        let grow = spread * i as f32 / steps as f32;
+        let a = (alpha as f32 / i as f32).round().max(1.0) as u8;
+        let rect = Bounds::new(
+            point(
+                px(bounds.origin.x.as_f32() - grow),
+                px(bounds.origin.y.as_f32() - grow),
+            ),
+            size(
+                px(bounds.size.width.as_f32() + grow * 2.0),
+                px(bounds.size.height.as_f32() + grow * 2.0),
+            ),
+        );
+        window.paint_quad(fill(rect, ca(color, a)).corner_radii(Corners::all(px(radius + grow))));
+    }
+}
+
+/// Rounded rect with a vertical gradient from `top` to `bottom`.
+fn paint_vgrad(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    top: Rgba,
+    bottom: Rgba,
+) {
+    window.paint_quad(fill(bounds, bottom).corner_radii(Corners::all(px(radius))));
+    let h = bounds.size.height.as_f32() - 2.0;
+    if h <= 0.5 {
+        return;
+    }
+    let steps = (h.round() as i32).clamp(1, 96);
+    let x = bounds.origin.x.as_f32() + 1.0;
+    let w = (bounds.size.width.as_f32() - 2.0).max(0.0);
+    for i in 0..steps {
+        let t = i as f32 / (steps - 1).max(1) as f32;
+        let y0 = bounds.origin.y.as_f32() + 1.0 + h * i as f32 / steps as f32;
+        let y1 = bounds.origin.y.as_f32() + 1.0 + h * (i + 1) as f32 / steps as f32;
+        let rect = Bounds::new(point(px(x), px(y0)), size(px(w), px((y1 - y0).max(1.0))));
+        window.paint_quad(fill(rect, lerp_rgba(top, bottom, t)));
+    }
+}
+
+/// Raised panel: drop shadow, dark bottom lip, gradient face, top highlight.
+fn paint_panel_raised(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    top: u32,
+    bottom: u32,
+) {
+    let x = bounds.origin.x.as_f32();
+    let y = bounds.origin.y.as_f32();
+    let w = bounds.size.width.as_f32();
+    let h = bounds.size.height.as_f32();
+    paint_shadow(window, bounds, radius, 7.0, 3.0, 60);
+    let lip = Bounds::new(point(px(x), px(y + 2.5)), size(px(w), px(h)));
+    window.paint_quad(fill(lip, c(0x03050A)).corner_radii(Corners::all(px(radius))));
+    let face = Bounds::new(point(px(x), px(y)), size(px(w), px((h - 2.5).max(1.0))));
+    paint_vgrad(window, face, radius, c(top), c(bottom));
+    let hl_w = (w - radius * 2.0).max(0.0);
+    let hl = Bounds::new(point(px(x + radius), px(y + 1.0)), size(px(hl_w), px(1.0)));
+    window.paint_quad(fill(hl, ca(WHITE, 26)));
+    paint_outline(window, face, radius, ca(WHITE, 18));
+}
+
+/// Recessed panel: dark gradient with an inner top shadow and a bottom edge light.
+fn paint_panel_recessed(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    top: u32,
+    bottom: u32,
+) {
+    let x = bounds.origin.x.as_f32();
+    let y = bounds.origin.y.as_f32();
+    let w = bounds.size.width.as_f32();
+    let h = bounds.size.height.as_f32();
+    paint_vgrad(window, bounds, radius, c(top), c(bottom));
+    let sh = Bounds::new(point(px(x + 2.0), px(y + 1.0)), size(px((w - 4.0).max(0.0)), px(2.0)));
+    window.paint_quad(fill(sh, ca(0x000000, 90)));
+    let hl = Bounds::new(point(px(x + radius), px(y + h - 2.0)), size(px((w - radius * 2.0).max(0.0)), px(1.0)));
+    window.paint_quad(fill(hl, ca(WHITE, 12)));
+    paint_outline(window, bounds, radius, c(LINE));
+}
+
+/// Chunky game-menu button: glow, shadow, bottom lip, gradient face and gloss.
+#[allow(clippy::too_many_arguments)]
+fn paint_button_3d(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    radius: f32,
+    top: Rgba,
+    bottom: Rgba,
+    lip_color: Rgba,
+    shift: f32,
+    gloss: u8,
+    glow: u8,
+    glow_color: u32,
+) {
+    let x = bounds.origin.x.as_f32();
+    let y = bounds.origin.y.as_f32();
+    let w = bounds.size.width.as_f32();
+    let h = bounds.size.height.as_f32();
+    let lip_total = 3.0;
+    let face_h = (h - lip_total).max(1.0);
+    let face_y = y + shift;
+    let face = Bounds::new(point(px(x), px(face_y)), size(px(w), px(face_h)));
+    paint_glow(window, face, radius, 8.0, glow_color, glow);
+    paint_shadow(window, face, radius, 6.0, 2.0, 60);
+    let lip_top = face_y + face_h;
+    let lip_h = (y + h - lip_top).max(0.0);
+    if lip_h > 0.0 {
+        let lip = Bounds::new(point(px(x), px(lip_top - 1.0)), size(px(w), px(lip_h + 1.0)));
+        window.paint_quad(fill(lip, lip_color).corner_radii(Corners::all(px(radius))));
+    }
+    paint_vgrad(window, face, radius, top, bottom);
+    let gloss_h = (face_h * 0.44).max(2.0);
+    let gloss_rect = Bounds::new(
+        point(px(x + 3.0), px(face_y + 1.0)),
+        size(px((w - 6.0).max(0.0)), px(gloss_h)),
+    );
+    window.paint_quad(
+        fill(gloss_rect, ca(WHITE, gloss)).corner_radii(Corners::all(px((radius - 1.0).max(0.0)))),
+    );
+    let hl = Bounds::new(
+        point(px(x + radius), px(face_y + 1.0)),
+        size(px((w - radius * 2.0).max(0.0)), px(1.0)),
+    );
+    window.paint_quad(fill(hl, ca(WHITE, 130)));
 }
 
 /// Fill a circular arc band as a single anti-aliased annulus sector, used for
@@ -2713,6 +2973,22 @@ fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>) {
             grid_color,
         ));
         y += step;
+    }
+
+    // Faint amber light pooled behind the header badge.
+    for i in (0..4).rev() {
+        let r = 46.0 + i as f32 * 22.0;
+        paint_circle(window, left + 40.0, top + 66.0, r, ca(ACCENT, 4));
+    }
+
+    // Darker bands toward the bottom give the backdrop depth.
+    for i in 0..10 {
+        let band_h = 12.0;
+        let y = top + h - (i + 1) as f32 * band_h;
+        window.paint_quad(fill(
+            Bounds::new(point(px(left), px(y)), size(px(w), px(band_h))),
+            ca(0x000000, (10 + i * 5) as u8),
+        ));
     }
 }
 
