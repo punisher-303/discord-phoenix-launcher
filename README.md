@@ -1,39 +1,44 @@
 # Discord Phoenix Launcher
 
-**Developer:** GHOST — [github.com/punisher-303](https://github.com/punisher-303)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-Use Discord's new Phoenix client today, with no early access wait.
+A desktop app that lets you use the new **Discord Phoenix** client today.
 
-Discord Phoenix is Discord's next-generation desktop client. It is currently in early access for Nitro subscribers. **Discord Phoenix Launcher** lets any Discord user on Windows, macOS and Linux try the official Phoenix client now.
+**Developer:** GHOST
+**GitHub:** [github.com/punisher-303](https://github.com/punisher-303)
+
+## Overview
+
+Discord Phoenix is the next desktop client from Discord. At the moment, it is open only to Nitro subscribers. **Discord Phoenix Launcher** gives any Discord user on Windows, macOS, or Linux access to the official Phoenix client right away.
 
 ## Features
 
-- **Early Phoenix access.** The launcher downloads Discord's official Phoenix client and prepares it for you. You do not need Nitro.
-- **One click.** The launcher finds the latest Phoenix build, switches your Discord launcher to Phoenix, and starts it.
-- **Cross-platform.** Works on Windows x64, macOS (Apple silicon and Intel) and Linux x64.
-- **Easy rollback.** Switch to **Legacy** and press **Launch** to get your normal Discord client back.
-- **Safe.** Your original client is backed up first. The launcher checks the backup before it restores it.
-- **Private.** One small desktop app. No installer, no account, no telemetry.
+- **Phoenix for everyone** — gets the latest official Phoenix build from Discord and sets it up for you. No Nitro needed.
+- **Simple start** — one switch and one button. The app prepares Phoenix, points your Discord launcher at it, and starts it.
+- **Three systems** — Windows x64, macOS (Apple silicon and Intel), and Linux x64.
+- **Quick undo** — pick **Legacy** and press **Launch** to return to the standard Discord client.
+- **Backup first** — your current client is saved before any change. The app checks the backup before it restores it.
+- **Private** — a single small app. No installer, no account, no tracking.
 
-## How to Use
+## How To Use
 
-1. Close Discord completely, including the system tray icon.
-2. Download the file for your system from the releases page.
-3. Select **Phoenix** and press **Launch**.
-   - The first start downloads the latest Phoenix build. This can take a moment.
-4. To go back, select **Legacy** and press **Launch**. The launcher restores your original client from the backup.
+1. Fully close Discord. Check the system tray too.
+2. Download the file for your system from the GitHub Releases page.
+3. Choose **Phoenix** and press **Launch**.
+   - The first run downloads Phoenix. This can take a minute.
+4. To go back, choose **Legacy** and press **Launch**. Your saved client is restored and started.
 
-## Download
+## Downloads
 
-| Platform | File |
+| System | File name |
 |---|---|
-| Windows 10/11 x64 | `discord-phoenix-launcher-windows-x64.exe` |
-| macOS Apple silicon | `discord-phoenix-launcher-macos-arm64` |
-| macOS Intel | `discord-phoenix-launcher-macos-x64` |
-| Linux x64 | `discord-phoenix-launcher-linux-x64` |
+| Windows 10/11 (64-bit) | `discord-phoenix-launcher-windows-x64.exe` |
+| macOS (Apple silicon) | `discord-phoenix-launcher-macos-arm64` |
+| macOS (Intel) | `discord-phoenix-launcher-macos-x64` |
+| Linux (64-bit) | `discord-phoenix-launcher-linux-x64` |
 | Checksums | `SHA256SUMS.txt` |
 
-Windows:
+Windows (PowerShell):
 
 ```powershell
 .\discord-phoenix-launcher-windows-x64.exe
@@ -46,30 +51,30 @@ chmod +x discord-phoenix-launcher-linux-x64
 ./discord-phoenix-launcher-linux-x64
 ```
 
-You must have the Discord desktop app installed first.
+You need the Discord desktop app already installed.
 
-## Platform Support
+## System Support
 
-| | Windows x64 | macOS (arm64 / x64) | Linux x64 |
+| Feature | Windows x64 | macOS (arm64 / x64) | Linux x64 |
 |---|---|---|---|
-| Get Phoenix early | Yes | Yes | Yes |
-| Switch launcher to Phoenix | Yes | Yes | Yes |
+| Phoenix without Nitro | Yes | Yes | Yes |
+| Launcher switch to Phoenix | Yes | Yes | Yes |
 | Restore Legacy client and launcher | Yes | Yes | Yes |
 | Start the client | Yes | Yes | Yes |
 
-On macOS and Linux, the launcher uses the native Phoenix build. On Windows, it applies the startup fix so Phoenix opens without the early access check.
+macOS and Linux use the native Phoenix build. Windows also applies a small startup fix, so Phoenix opens without the early access check.
 
-## Notes
+## Good To Know
 
-- Keep the `backup/` folder next to the app. **Legacy** needs it to restore your original client and launcher settings.
-- Make sure you have a few gigabytes of free disk space. Phoenix is installed as a separate version, and your original client is backed up first.
-- If Discord releases a newer Phoenix build, press **Launch** again. The launcher handles the new build. If it finds a build it cannot prepare safely, it stops with *Unrecognized client version* and changes nothing.
-- Your Legacy Discord install stays untouched. You can switch between both clients at any time.
-- Not affiliated with or endorsed by Discord Inc.
+- Keep the `backup/` folder beside the app. **Legacy** needs it to bring back your client and launcher settings.
+- Free up a few GB of disk space. Phoenix installs as a second version, and your current client is copied to the backup.
+- When Discord ships a newer Phoenix build, just press **Launch** again. If the app cannot handle a build safely, it stops with *Unrecognized client version* and changes nothing.
+- Your normal Legacy Discord stays as it is. You can move between both clients at any time.
+- This app is not linked to Discord Inc. and is not approved by Discord Inc.
 
-## Build From Source
+## Build It Yourself
 
-You need Rust stable (edition 2024). On Ubuntu or Debian, install the GUI and TLS libraries first:
+You need Rust stable (edition 2024). On Ubuntu or Debian, install these libraries first:
 
 ```bash
 sudo apt-get install -y pkg-config libssl-dev \
@@ -79,13 +84,23 @@ sudo apt-get install -y pkg-config libssl-dev \
   libfontconfig1-dev libfreetype-dev libvulkan1
 ```
 
+Then run:
+
 ```bash
 cargo test
 cargo build --release
 ```
 
-The binary is written to `target/release/discord-phoenix-launcher` (`discord-phoenix-launcher.exe` on Windows). Windows needs MSVC Build Tools. macOS needs Xcode Command Line Tools. GitHub Actions builds and publishes all four targets on every `v*` tag.
+The app is written to `target/release/discord-phoenix-launcher` (`discord-phoenix-launcher.exe` on Windows).
+
+- Windows needs MSVC Build Tools.
+- macOS needs Xcode Command Line Tools.
+- GitHub Actions builds all four targets on each `v*` tag.
+
+## Contact
+
+Questions or ideas? Open an issue on [GitHub](https://github.com/punisher-303).
 
 ## License
 
-[MIT](LICENSE) © 2026 GHOST — [github.com/punisher-303](https://github.com/punisher-303)
+MIT © 2026 GHOST
