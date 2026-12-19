@@ -32,23 +32,23 @@ Discord Phoenix is the next desktop client from Discord. At the moment, it is op
 
 | System | File name |
 |---|---|
-| Windows 10/11 (64-bit) | `discord-phoenix-launcher-windows-x64.exe` |
-| macOS (Apple silicon) | `discord-phoenix-launcher-macos-arm64` |
-| macOS (Intel) | `discord-phoenix-launcher-macos-x64` |
-| Linux (64-bit) | `discord-phoenix-launcher-linux-x64` |
+| Windows 10/11 (64-bit) | `Discord Phoenix Launcher-windows-x64.exe` |
+| macOS (Apple silicon) | `Discord Phoenix Launcher-macos-arm64` |
+| macOS (Intel) | `Discord Phoenix Launcher-macos-x64` |
+| Linux (64-bit) | `Discord Phoenix Launcher-linux-x64` |
 | Checksums | `SHA256SUMS.txt` |
 
 Windows (PowerShell):
 
 ```powershell
-.\discord-phoenix-launcher-windows-x64.exe
+& ".\Discord Phoenix Launcher-windows-x64.exe"
 ```
 
 macOS and Linux:
 
 ```bash
-chmod +x discord-phoenix-launcher-linux-x64
-./discord-phoenix-launcher-linux-x64
+chmod +x "Discord Phoenix Launcher-linux-x64"
+./"Discord Phoenix Launcher-linux-x64"
 ```
 
 You need the Discord desktop app already installed.
@@ -91,11 +91,10 @@ cargo test
 cargo build --release
 ```
 
-The app is written to `target/release/discord-phoenix-launcher` (`discord-phoenix-launcher.exe` on Windows).
+Cargo writes the app to `target/release/discord-phoenix-launcher` (`discord-phoenix-launcher.exe` on Windows). Rename the file to `Discord Phoenix Launcher.exe` if you want the release name. GitHub Actions builds all four targets on each `v*` tag and names the files `Discord Phoenix Launcher-...`.
 
 - Windows needs MSVC Build Tools.
 - macOS needs Xcode Command Line Tools.
-- GitHub Actions builds all four targets on each `v*` tag.
 
 ## Contact
 

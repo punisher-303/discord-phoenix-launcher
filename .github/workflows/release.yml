@@ -31,22 +31,26 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: discord-phoenix-launcher-windows-x64
-            bin: discord-phoenix-launcher.exe
+            cargo_bin: discord-phoenix-launcher.exe
+            bin: Discord Phoenix Launcher.exe
             test: true
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             artifact: discord-phoenix-launcher-linux-x64
-            bin: discord-phoenix-launcher
+            cargo_bin: discord-phoenix-launcher
+            bin: Discord Phoenix Launcher
             test: true
           - os: macos-latest
             target: aarch64-apple-darwin
             artifact: discord-phoenix-launcher-macos-arm64
-            bin: discord-phoenix-launcher
+            cargo_bin: discord-phoenix-launcher
+            bin: Discord Phoenix Launcher
             test: true
           - os: macos-latest
             target: x86_64-apple-darwin
             artifact: discord-phoenix-launcher-macos-x64
-            bin: discord-phoenix-launcher
+            cargo_bin: discord-phoenix-launcher
+            bin: Discord Phoenix Launcher
             test: false
 
     steps:
@@ -96,6 +100,12 @@ jobs:
       - name: Build release
         run: cargo build --release --locked --target ${{ matrix.target }}
 
+      - name: Name the executable after the app
+        shell: bash
+        run: |
+          mv "target/${{ matrix.target }}/release/${{ matrix.cargo_bin }}" \
+             "target/${{ matrix.target }}/release/${{ matrix.bin }}"
+
       - name: Upload binary
         uses: actions/upload-artifact@v7
         with:
@@ -126,19 +136,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp artifacts/discord-phoenix-launcher-windows-x64/discord-phoenix-launcher.exe \
-             dist/discord-phoenix-launcher-windows-x64.exe
-          cp artifacts/discord-phoenix-launcher-linux-x64/discord-phoenix-launcher \
-             dist/discord-phoenix-launcher-linux-x64
-          cp artifacts/discord-phoenix-launcher-macos-arm64/discord-phoenix-launcher \
-             dist/discord-phoenix-launcher-macos-arm64
-          cp artifacts/discord-phoenix-launcher-macos-x64/discord-phoenix-launcher \
-             dist/discord-phoenix-launcher-macos-x64
-          chmod +x dist/discord-phoenix-launcher-linux-x64 \
-                   dist/discord-phoenix-launcher-macos-arm64 \
-                   dist/discord-phoenix-launcher-macos-x64
+          cp "artifacts/discord-phoenix-launcher-windows-x64/Discord Phoenix Launcher.exe" \
+             "dist/Discord Phoenix Launcher-windows-x64.exe"
+          cp "artifacts/discord-phoenix-launcher-linux-x64/Discord Phoenix Launcher" \
+             "dist/Discord Phoenix Launcher-linux-x64"
+          cp "artifacts/discord-phoenix-launcher-macos-arm64/Discord Phoenix Launcher" \
+             "dist/Discord Phoenix Launcher-macos-arm64"
+          cp "artifacts/discord-phoenix-launcher-macos-x64/Discord Phoenix Launcher" \
+             "dist/Discord Phoenix Launcher-macos-x64"
+          chmod +x "dist/Discord Phoenix Launcher-linux-x64" \
+                   "dist/Discord Phoenix Launcher-macos-arm64" \
+                   "dist/Discord Phoenix Launcher-macos-x64"
           cd dist
-          sha256sum discord-phoenix-launcher-* > SHA256SUMS.txt
+          sha256sum "Discord Phoenix Launcher-"* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create release
