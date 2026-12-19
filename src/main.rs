@@ -2019,9 +2019,9 @@ impl PhoenixLauncherApp {
             content = content.child(
                 div()
                     .pt(px(2.))
-                    .text_size(px(11.5))
+                    .text_size(px(12.))
                     .text_color(c(DIM))
-                    .line_height(relative(1.3))
+                    .line_height(relative(1.34))
                     .child("No activity yet"),
             );
         } else {
@@ -2032,20 +2032,20 @@ impl PhoenixLauncherApp {
                         .flex()
                         .flex_row()
                         .items_start()
+                        .gap(px(8.))
                         .child(
                             div()
-                                .w(px(44.))
+                                .w(px(48.))
                                 .flex_none()
-                                .pt(px(1.8))
                                 .font_family(platform::MONO_FONT)
-                                .text_size(px(9.5))
-                                .text_color(c(0x6D8FA3))
-                                .line_height(relative(1.))
+                                .text_size(px(10.))
+                                .text_color(c(0x7C9CB0))
+                                .line_height(relative(1.6))
                                 .child(entry.time.clone()),
                         )
                         .child(
                             div()
-                                .mt(px(1.5))
+                                .mt(px(2.))
                                 .w(px(2.5))
                                 .h(px(12.))
                                 .flex_none()
@@ -2056,9 +2056,8 @@ impl PhoenixLauncherApp {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .ml(px(7.))
-                                .text_size(px(11.5))
-                                .line_height(relative(1.3))
+                                .text_size(px(12.))
+                                .line_height(relative(1.34))
                                 .text_color(c(entry.tag.text_color()))
                                 .whitespace_normal()
                                 .child(entry.text.clone()),
