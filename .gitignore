@@ -24,10 +24,15 @@
 *.deb
 *.rpm
 
+# --- Launcher self-update files (downloaded at runtime, never committed) ----
+/update/
+*.old
+
 # --- Local-only working material --------------------------------------------
 /archive/
 /backup/
 /.agents/
+/.freebuff/
 /fixtures/
 /tmp/
 *.orig
