@@ -2427,8 +2427,14 @@ impl PhoenixLauncherApp {
                 };
                 if fw > 0.0 {
                     let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(5.0)));
-                    paint_glow(window, bar, 2.5, 6.0, ACCENT, 80);
-                    paint_vgrad(window, bar, 2.5, c(ACCENT_HOT), c(ACCENT_DARK));
+                    if ready {
+                        // Full bar turns green when the update is verified and ready.
+                        paint_glow(window, bar, 2.5, 7.0, OK, 110);
+                        paint_vgrad(window, bar, 2.5, c(0x9BF4C8), c(0x1F9A5E));
+                    } else {
+                        paint_glow(window, bar, 2.5, 6.0, ACCENT, 80);
+                        paint_vgrad(window, bar, 2.5, c(ACCENT_HOT), c(ACCENT_DARK));
+                    }
                     let hl = Bounds::new(point(px(tx + 2.0), px(ty + 1.0)), size(px((fw - 4.0).max(0.0)), px(1.0)));
                     window.paint_quad(fill(hl, ca(WHITE, 90)));
                 }
