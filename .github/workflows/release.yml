@@ -6,7 +6,6 @@ on:
       version:
         description: "Version number only, for example 1.0.0 (the workflow adds the v)"
         required: true
-        default: "1.0.0"
         type: string
 
 concurrency:
