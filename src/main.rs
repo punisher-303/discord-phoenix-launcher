@@ -37,17 +37,17 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 // ---------------------------------------------------------------------------
 // Palette
 // ---------------------------------------------------------------------------
-const BG: u32 = 0x0B0B0E;
-const CARD: u32 = 0x141418;
-const CARD_2: u32 = 0x1C1C22;
-const TRACK: u32 = 0x0E0E12;
-const BORDER: u32 = 0x24242B;
-const TEXT: u32 = 0xF2F1F4;
-const MUTED: u32 = 0x9D9AA6;
-const DIM: u32 = 0x66636F;
-const ACCENT: u32 = 0xFF3B5C;
-const ACCENT_HOT: u32 = 0xFF5572;
-const ACCENT_DARK: u32 = 0xD92B4A;
+const BG: u32 = 0x090912;
+const CARD: u32 = 0x12111C;
+const CARD_2: u32 = 0x1A1928;
+const TRACK: u32 = 0x0C0B14;
+const BORDER: u32 = 0x262437;
+const TEXT: u32 = 0xF4F2FB;
+const MUTED: u32 = 0xA6A2BC;
+const DIM: u32 = 0x6C6884;
+const ACCENT: u32 = 0x8B5CF6;
+const ACCENT_HOT: u32 = 0xA78BFA;
+const ACCENT_DARK: u32 = 0x6D28D9;
 const OK: u32 = 0x4CC38A;
 const WARN: u32 = 0xE3B341;
 const ERR: u32 = 0xF2556E;
@@ -61,20 +61,9 @@ const DEV_URL: &str = "https://github.com/punisher-303";
 const SPLASH_MIN: f64 = 0.85;
 const SPLASH_FADE: f64 = 0.42;
 
-// Discord Phoenix Launcher lightning mark traced from the source logo in 256x128 design space.
-const MARK_BIG: [(f32, f32); 4] = [
-    (95.0, 5.0),
-    (245.0, 6.0),
-    (11.0, 122.0),
-    (118.0, 26.0),
-];
-const MARK_SMALL: [(f32, f32); 5] = [
-    (159.0, 59.0),
-    (199.0, 91.0),
-    (136.0, 122.0),
-    (151.0, 92.0),
-    (109.0, 86.0),
-];
+// GHOST mark: a ghost silhouette in a 100x110 design box, centered on the
+// origin box center. The two eyes are cut out in the surface color.
+const GHOST_EYES: [(f32, f32); 2] = [(35.0, 46.0), (65.0, 46.0)];
 
 // Official Discord Clyde mark in a 24x24 design box, with SVG arcs expanded
 // to cubic Beziers. The two eye contours are holes via the even-odd fill rule.
@@ -1307,7 +1296,7 @@ impl PhoenixLauncherApp {
                     thickness,
                     0.0,
                     TAU,
-                    fade(c(0x27272F), alpha),
+                    fade(c(0x2A2740), alpha),
                 );
 
                 // Single rotating accent arc.
@@ -1332,13 +1321,16 @@ impl PhoenixLauncherApp {
                     );
                 }
 
-                // Lightning mark centered inside the ring.
-                let bolt_scale = 22.0 * ring_scale / 128.0;
-                let ox = center_x - 128.0 * bolt_scale;
-                let oy = center_y - 64.0 * bolt_scale;
+                // GHOST mark centered inside the ring.
                 let tint = fade(c(WHITE), alpha);
-                paint_bolt(window, &MARK_BIG, ox, oy, bolt_scale, tint);
-                paint_bolt(window, &MARK_SMALL, ox, oy, bolt_scale, tint);
+                paint_ghost(
+                    window,
+                    center_x,
+                    center_y,
+                    32.0 * ring_scale,
+                    tint,
+                    fade(c(BG), alpha),
+                );
             },
         );
 
@@ -1429,7 +1421,7 @@ impl PhoenixLauncherApp {
             .flex_row()
             .items_center()
             .border_b_1()
-            .border_color(c(0x1E1E24))
+            .border_color(c(0x221F33))
             .flex_none()
             .child(
                 div()
@@ -1466,12 +1458,15 @@ impl PhoenixLauncherApp {
                                             fill(tile, c(CARD_2))
                                                 .corner_radii(Corners::all(px(radius))),
                                         );
-                                        let scale = w * 0.68 / 256.0;
-                                        let ox = left + w * 0.5 - 128.0 * scale;
-                                        let oy = top + h * 0.5 - 64.0 * scale;
-                                        paint_bolt(window, &MARK_BIG, ox, oy, scale, c(TEXT));
-                                        paint_bolt(window, &MARK_SMALL, ox, oy, scale, c(TEXT));
-                                        paint_outline(window, tile, radius, c(0x2C2C35));
+                                        paint_ghost(
+                                            window,
+                                            left + w * 0.5,
+                                            top + h * 0.5,
+                                            w * 0.72,
+                                            c(TEXT),
+                                            c(CARD_2),
+                                        );
+                                        paint_outline(window, tile, radius, c(0x3A3652));
                                     },
                                 )
                                 .absolute()
@@ -1482,7 +1477,7 @@ impl PhoenixLauncherApp {
                         div()
                             .text_size(px(12.))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(0x9E9AA7))
+                            .text_color(c(0xA6A2BC))
                             .line_height(relative(1.))
                             .child("Discord Phoenix Launcher"),
                     ),
@@ -1546,11 +1541,14 @@ impl PhoenixLauncherApp {
                                 let top = bounds.origin.y.as_f32();
                                 let w = bounds.size.width.as_f32();
                                 let h = bounds.size.height.as_f32();
-                                let scale = (w / 256.0).min(h / 128.0);
-                                let ox = left + (w - 256.0 * scale) * 0.5;
-                                let oy = top + (h - 128.0 * scale) * 0.5;
-                                paint_bolt(window, &MARK_BIG, ox, oy, scale, c(TEXT));
-                                paint_bolt(window, &MARK_SMALL, ox, oy, scale, c(TEXT));
+                                paint_ghost(
+                                    window,
+                                    left + w * 0.5,
+                                    top + h * 0.5,
+                                    h * 0.94,
+                                    c(ACCENT_HOT),
+                                    c(BG),
+                                );
                             },
                         )
                         .absolute()
@@ -2341,11 +2339,14 @@ impl PhoenixLauncherApp {
                         fill(bounds, c(0x18181F)).corner_radii(Corners::all(px(8.))),
                     );
                     paint_outline(window, bounds, 8.0, c(0x26262E));
-                    let scale = (w * 0.54) / 256.0;
-                    let ox = left + (w - 256.0 * scale) * 0.5;
-                    let oy = top + (h - 128.0 * scale) * 0.5;
-                    paint_bolt(window, &MARK_BIG, ox, oy, scale, c(0x6E6B78));
-                    paint_bolt(window, &MARK_SMALL, ox, oy, scale, c(0x6E6B78));
+                    paint_ghost(
+                        window,
+                        left + w * 0.5,
+                        top + h * 0.5,
+                        h * 0.62,
+                        c(0x6C6884),
+                        c(0x18181F),
+                    );
                 },
             )
             .w(px(28.))
@@ -2677,29 +2678,100 @@ fn paint_arc(
     }
 }
 
-/// Fill one lightning-mark polygon scaled from the 256x128 design space into
-/// window coordinates. `paint_path` renders anti-aliased vector edges at any
-/// size, so the mark stays crisp instead of being downscaled from a bitmap.
-fn paint_bolt(
+/// Outline of the GHOST ghost mark in its 100x110 design box.
+fn ghost_outline() -> &'static [(f32, f32)] {
+    static OUTLINE: std::sync::OnceLock<Vec<(f32, f32)>> = std::sync::OnceLock::new();
+    OUTLINE.get_or_init(|| {
+        use std::f32::consts::PI;
+        let mut pts = Vec::new();
+        // Rounded dome on top, left to right.
+        for i in 0..=24 {
+            let a = PI + PI * (i as f32 / 24.0);
+            pts.push((50.0 + 40.0 * a.cos(), 46.0 + 36.0 * a.sin()));
+        }
+        // Right side.
+        pts.push((90.0, 88.0));
+        // Four skirt scallops, right to left.
+        for k in 0..4 {
+            let cx = 80.0 - 20.0 * k as f32;
+            for i in 1..=8 {
+                let a = PI * (i as f32 / 8.0);
+                pts.push((cx + 10.0 * a.cos(), 88.0 + 12.0 * a.sin()));
+            }
+        }
+        pts
+    })
+}
+
+/// True when a design-space point is inside one of the two ghost eyes.
+fn in_ghost_eye(x: f32, y: f32) -> bool {
+    GHOST_EYES.iter().any(|&(ex, ey)| {
+        let dx = (x - ex) / 7.0;
+        let dy = (y - ey) / 9.0;
+        dx * dx + dy * dy <= 1.0
+    })
+}
+
+/// Fill an ellipse with an anti-aliased vector path.
+fn paint_ellipse(
     window: &mut Window,
-    polygon: &[(f32, f32)],
-    origin_x: f32,
-    origin_y: f32,
-    scale: f32,
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
     color: Rgba,
 ) {
     let mut path = PathBuilder::fill();
-    for (index, (x, y)) in polygon.iter().enumerate() {
-        let point = point(px(origin_x + x * scale), px(origin_y + y * scale));
-        if index == 0 {
-            path.move_to(point);
+    for i in 0..24 {
+        let a = std::f32::consts::TAU * (i as f32 / 24.0);
+        let p = point(px(cx + rx * a.cos()), px(cy + ry * a.sin()));
+        if i == 0 {
+            path.move_to(p);
         } else {
-            path.line_to(point);
+            path.line_to(p);
         }
     }
     path.close();
     if let Ok(path) = path.build() {
         window.paint_path(path, color);
+    }
+}
+
+/// Paint the GHOST ghost mark centered on (center_x, center_y) at `height`
+/// pixels tall. The body uses `color`; the eyes use `eye_color`.
+fn paint_ghost(
+    window: &mut Window,
+    center_x: f32,
+    center_y: f32,
+    height: f32,
+    color: Rgba,
+    eye_color: Rgba,
+) {
+    let scale = height / 110.0;
+    let origin_x = center_x - 50.0 * scale;
+    let origin_y = center_y - 55.0 * scale;
+    let mut path = PathBuilder::fill();
+    for (index, (x, y)) in ghost_outline().iter().enumerate() {
+        let p = point(px(origin_x + x * scale), px(origin_y + y * scale));
+        if index == 0 {
+            path.move_to(p);
+        } else {
+            path.line_to(p);
+        }
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+    for &(ex, ey) in &GHOST_EYES {
+        paint_ellipse(
+            window,
+            origin_x + ex * scale,
+            origin_y + ey * scale,
+            7.0 * scale,
+            9.0 * scale,
+            eye_color,
+        );
     }
 }
 
@@ -2853,37 +2925,37 @@ fn point_in_polygon(px: f32, py: f32, polygon: &[(f32, f32)]) -> bool {
     inside
 }
 
-/// Test a 256-space icon pixel against the lightning mark, which is centered
-/// on the tile and scaled to 72% of the design width.
+/// Test a 256-space icon pixel against the GHOST ghost mark, which is centered
+/// on the tile and scaled to 72% of the tile height. The eyes are cut out.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn icon_mark_contains(x: f32, y: f32) -> bool {
-    const MARK_SCALE: f32 = 0.72;
-    let dx = (x - 128.0) / MARK_SCALE + 128.0;
-    let dy = (y - 128.0) / MARK_SCALE + 64.0;
-    point_in_polygon(dx, dy, &MARK_BIG) || point_in_polygon(dx, dy, &MARK_SMALL)
+    let scale = (256.0 * 0.72) / 110.0;
+    let dx = (x - 128.0) / scale + 50.0;
+    let dy = (y - 128.0) / scale + 55.0;
+    point_in_polygon(dx, dy, ghost_outline()) && !in_ghost_eye(dx, dy)
 }
 
-/// Tile fill in 256-space: dark slate-to-plum vertical gradient with a cool
-/// sheen top-left and a rose glow rising from the lower center.
+/// Tile fill in 256-space: deep night-to-indigo vertical gradient with a cool
+/// sheen top-left and a violet glow rising from the lower center.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn icon_background(x: f32, y: f32) -> (f32, f32, f32) {
     let tx = x / 256.0;
     let ty = y / 256.0;
-    let mut r = 41.0 + (26.0 - 41.0) * ty;
-    let mut g = 40.0 + (20.0 - 40.0) * ty;
-    let mut b = 48.0 + (30.0 - 48.0) * ty;
-    r += (0.52 - tx) * 8.0;
+    let mut r = 30.0 + (16.0 - 30.0) * ty;
+    let mut g = 26.0 + (13.0 - 26.0) * ty;
+    let mut b = 46.0 + (34.0 - 46.0) * ty;
+    r += (0.52 - tx) * 9.0;
     g += (0.52 - tx) * 7.0;
-    b += (0.52 - tx) * 8.0;
+    b += (0.52 - tx) * 10.0;
 
     let dx = (x - 98.0) / 140.0;
     let dy = (y - 206.0) / 132.0;
     let d2 = dx * dx + dy * dy;
     if d2 < 1.0 {
         let glow = (1.0 - d2).powf(1.35);
-        r += 68.0 * glow;
-        g += 12.0 * glow;
-        b += 18.0 * glow;
+        r += 92.0 * glow;
+        g += 44.0 * glow;
+        b += 150.0 * glow;
     }
 
     let dx2 = (x - 60.0) / 170.0;
@@ -2891,16 +2963,16 @@ fn icon_background(x: f32, y: f32) -> (f32, f32, f32) {
     let d3 = dx2 * dx2 + dy2 * dy2;
     if d3 < 1.0 {
         let sheen = (1.0 - d3).powf(1.6);
-        r += 8.0 * sheen;
+        r += 10.0 * sheen;
         g += 8.0 * sheen;
-        b += 12.0 * sheen;
+        b += 16.0 * sheen;
     }
     (r.clamp(0.0, 255.0), g.clamp(0.0, 255.0), b.clamp(0.0, 255.0))
 }
 
 /// Rasterize the icon at `size` x `size` (straight RGBA) with analytic
 /// signed-distance coverage for the rounded tile and supersampled edges for
-/// the mark. The white lightning mark is evaluated as vector geometry at every
+/// the mark. The white ghost mark is evaluated as vector geometry at every
 /// pixel instead of being scaled down from a bitmap, so small sizes stay sharp.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn render_icon_rgba(size: u32) -> Vec<u8> {
