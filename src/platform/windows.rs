@@ -31,7 +31,7 @@ pub const CLIENT_DISPLAY_NAME: &str = "Discord.exe";
 pub const CLIENT_REL_PATH: &str = "Discord.exe";
 pub const PHOENIX_MANIFEST_URL: &str =
     "https://updates.discord.com/distributions/phoenix/manifests/latest?channel=stable&platform=win&arch=x64";
-pub const UI_FONT: &str = "Bahnschrift";
+pub const UI_FONT: &str = "Segoe UI";
 pub const MONO_FONT: &str = "Consolas";
 pub const TITLEBAR_LEFT_INSET: f32 = 12.0;
 pub const CUSTOM_WINDOW_CONTROLS: bool = true;

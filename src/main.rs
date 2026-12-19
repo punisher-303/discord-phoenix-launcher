@@ -1,6 +1,6 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
-// Discord Phoenix Launcher - futuristic HUD control surface for switching between the
+// Discord Phoenix Launcher - classic cyberpunk control surface for switching between the
 // Phoenix and Legacy Discord clients. All detection and file operations run
 // on one background worker; the UI only shows the active version, actionable
 // notices, and the activity log.
@@ -37,21 +37,21 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 // ---------------------------------------------------------------------------
 // Palette
 // ---------------------------------------------------------------------------
-const BG: u32 = 0x06060D;
-const CARD: u32 = 0x0E0E1C;
-const CARD_2: u32 = 0x16162A;
-const TRACK: u32 = 0x0A0A16;
-const BORDER: u32 = 0x20204A;
-const TEXT: u32 = 0xF2F2FF;
-const MUTED: u32 = 0x9C9CC8;
-const DIM: u32 = 0x5E5E8A;
-const ACCENT: u32 = 0x7C5CFF;
-const ACCENT_HOT: u32 = 0xB49CFF;
-const ACCENT_DARK: u32 = 0x4B2FD6;
-const CYAN: u32 = 0x3BE8FF;
-const OK: u32 = 0x3EE08F;
-const WARN: u32 = 0xF5C451;
-const ERR: u32 = 0xFF4D7A;
+const BG: u32 = 0x07090D;
+const PANEL: u32 = 0x0D1219;
+const LINE: u32 = 0x1E2A38;
+const CARD_2: u32 = 0x141C26;
+const TRACK: u32 = 0x0A0F15;
+const BORDER: u32 = 0x1E2A38;
+const TEXT: u32 = 0xE8EEF4;
+const MUTED: u32 = 0x9DAEBF;
+const DIM: u32 = 0x66788C;
+const ACCENT: u32 = 0xFFA13D;
+const ACCENT_HOT: u32 = 0xFFBE73;
+const ACCENT_DARK: u32 = 0xC26A12;
+const OK: u32 = 0x3FD68C;
+const WARN: u32 = 0xFFB454;
+const ERR: u32 = 0xFF5A73;
 const WHITE: u32 = 0xFFFFFF;
 
 // Credit shown in the footer of the main page.
@@ -91,11 +91,6 @@ fn fade(color: Rgba, mul: f32) -> Rgba {
 fn smoothstep(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
-}
-
-fn ease_out_cubic(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t).powi(3)
 }
 
 fn lerp_rgba(a: Rgba, b: Rgba, t: f32) -> Rgba {
@@ -172,16 +167,16 @@ enum Tone {
 
 fn tone_color(tone: Tone) -> u32 {
     match tone {
-        Tone::Ok | Tone::Info | Tone::Busy => 0xEAE8F0,
-        Tone::Warn => 0xF0C878,
-        Tone::Err => 0xFF8A9B,
+        Tone::Ok | Tone::Info | Tone::Busy => 0xE8EEF4,
+        Tone::Warn => 0xFFD08A,
+        Tone::Err => 0xFF9AA8,
     }
 }
 
 fn tone_dot(tone: Tone) -> u32 {
     match tone {
         Tone::Ok => OK,
-        Tone::Info => 0x817E8B,
+        Tone::Info => 0x6D8296,
         Tone::Warn => WARN,
         Tone::Err => ERR,
         Tone::Busy => ACCENT,
@@ -200,8 +195,8 @@ enum LogTag {
 impl LogTag {
     fn color(self) -> u32 {
         match self {
-            LogTag::Info => 0x6E6B78,
-            LogTag::Action => 0xA9A6B2,
+            LogTag::Info => 0x5C7389,
+            LogTag::Action => 0x9DAEBF,
             LogTag::Ok => OK,
             LogTag::Warn => WARN,
             LogTag::Err => ERR,
@@ -210,11 +205,11 @@ impl LogTag {
 
     fn text_color(self) -> u32 {
         match self {
-            LogTag::Info => 0xC4C1CC,
-            LogTag::Action => 0xF0EEF4,
-            LogTag::Ok => 0x8FDDB4,
-            LogTag::Warn => 0xEAC26A,
-            LogTag::Err => 0xFF8093,
+            LogTag::Info => 0xD3DDE8,
+            LogTag::Action => 0xF0F4F8,
+            LogTag::Ok => 0x93E6BF,
+            LogTag::Warn => 0xFFD49A,
+            LogTag::Err => 0xFFA3AF,
         }
     }
 }
@@ -723,11 +718,10 @@ struct StatusLine {
     pulse: bool,
 }
 
-/// Opacity/scale inputs for the startup splash on a given frame.
+/// Opacity inputs for the startup splash on a given frame.
 struct SplashFrame {
     bg: f32,
     content: f32,
-    exit: f32,
 }
 
 struct PhoenixLauncherApp {
@@ -1081,7 +1075,6 @@ impl PhoenixLauncherApp {
         SplashFrame {
             bg: 1.0 - out,
             content: intro * (1.0 - smoothstep((k * 1.1).min(1.0))),
-            exit: out,
         }
     }
 
@@ -1162,13 +1155,16 @@ impl PhoenixLauncherApp {
                 self.splash_done = true;
             }
         }
-        // The ambient backdrop and glows always animate, so repaint each tick.
-        let _ = (dirty, animating, pulsing);
-        cx.notify();
-        if splash_animating || self.busy {
+        if dirty || self.busy || pulsing {
+            cx.notify();
+        }
+
+        if splash_animating || self.busy || animating {
             Duration::from_millis(16)
+        } else if pulsing {
+            Duration::from_millis(50)
         } else {
-            Duration::from_millis(40)
+            Duration::from_millis(80)
         }
     }
 
@@ -1204,15 +1200,14 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Startup splash: pulsing rings around the GHOST emblem, then a soft fade
-    // into the control surface.
+    // Startup splash: flat terminal card with the ghost mark and a blink cursor
     // -----------------------------------------------------------------------
     fn render_splash(&self, now: f64) -> impl IntoElement {
         let frame = self.splash_frame(now);
         let alpha = frame.content.clamp(0.0, 1.0);
         let bg_alpha = frame.bg.clamp(0.0, 1.0);
-        let intro = smoothstep((now / 0.45) as f32);
-        let scale = (0.88 + 0.12 * ease_out_cubic(intro)) * (1.0 + 0.08 * frame.exit);
+        let text_a = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+        let blink = if (now * 2.2).fract() < 0.5 { 1.0 } else { 0.25 };
 
         let backdrop = canvas(
             |_, _, _| (),
@@ -1228,72 +1223,30 @@ impl PhoenixLauncherApp {
             move |bounds, _, window, _| {
                 let cx = bounds.origin.x.as_f32() + bounds.size.width.as_f32() * 0.5;
                 let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
-
-                // Expanding echo rings.
-                for i in 0..3 {
-                    let phase = ((now * 0.62 + i as f64 / 3.0) % 1.0) as f32;
-                    let radius = (24.0 + phase * 42.0) * scale;
-                    paint_arc(
-                        window,
-                        cx,
-                        cy,
-                        radius,
-                        1.2,
-                        0.0,
-                        TAU,
-                        fade(c(CYAN), alpha * (1.0 - phase) * 0.45),
-                    );
-                }
-
-                // Quiet orbit ring and two spinning arcs.
-                paint_arc(window, cx, cy, 31.0 * scale, 1.2, 0.0, TAU, fade(c(0x22224A), alpha));
-                let head = (now as f32) * 2.1;
-                paint_arc(window, cx, cy, 31.0 * scale, 2.6, head, 1.7, fade(c(ACCENT), alpha));
-                paint_arc(
-                    window,
-                    cx,
-                    cy,
-                    31.0 * scale,
-                    2.0,
-                    head + TAU * 0.64,
-                    0.85,
-                    fade(c(CYAN), alpha * 0.9),
+                let side = 70.0;
+                let rect = Bounds::new(
+                    point(px(cx - side * 0.5), px(cy - side * 0.5)),
+                    size(px(side), px(side)),
                 );
-
-                paint_ghost(
-                    window,
-                    cx,
-                    cy,
-                    34.0 * scale,
-                    fade(c(TEXT), alpha),
-                    fade(c(BG), alpha),
-                );
+                window.paint_quad(fill(rect, fade(c(PANEL), alpha)).corner_radii(Corners::all(px(4.))));
+                paint_outline(window, rect, 4.0, fade(c(ACCENT), alpha * 0.85));
+                paint_ghost(window, cx, cy, 40.0, fade(c(TEXT), alpha), fade(c(PANEL), alpha));
             },
         )
-        .absolute()
-        .inset_0();
+        .w(px(100.))
+        .h(px(100.))
+        .flex_none();
 
-        let dots = canvas(
+        let cursor = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
-                let left = bounds.origin.x.as_f32();
-                let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
-                for i in 0..3 {
-                    let phase = (now * 3.0 - i as f64 * 0.24) as f32;
-                    let pulse = ((phase.sin() * 0.5 + 0.5) as f32).powf(1.7);
-                    let dot_a = (0.2 + 0.8 * pulse) * alpha;
-                    paint_circle(
-                        window,
-                        left + 3.0 + i as f32 * 8.5,
-                        cy,
-                        1.9,
-                        fade(c(CYAN), dot_a),
-                    );
-                }
+                window.paint_quad(fill(bounds, c(ACCENT)));
             },
         )
-        .w(px(26.))
-        .h(px(6.));
+        .w(px(7.))
+        .h(px(11.))
+        .flex_none()
+        .opacity(blink);
 
         div()
             .absolute()
@@ -1304,28 +1257,11 @@ impl PhoenixLauncherApp {
             .items_center()
             .justify_center()
             .child(backdrop)
+            .child(emblem)
             .child(
                 div()
-                    .relative()
-                    .w(px(124.))
-                    .h(px(124.))
-                    .flex_none()
-                    .child(emblem),
-            )
-            .child(
-                div()
-                    .mt(px(2.))
-                    .font_family(platform::MONO_FONT)
-                    .text_size(px(9.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(ca(CYAN, (alpha * 220.0) as u8))
-                    .line_height(relative(1.))
-                    .child("GHOST // PHOENIX"),
-            )
-            .child(
-                div()
-                    .mt(px(8.))
-                    .text_size(px(19.))
+                    .mt(px(12.))
+                    .text_size(px(18.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(fade(c(TEXT), alpha))
                     .line_height(relative(1.))
@@ -1333,36 +1269,37 @@ impl PhoenixLauncherApp {
             )
             .child(
                 div()
-                    .mt(px(14.))
+                    .mt(px(10.))
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(px(8.))
+                    .gap(px(6.))
                     .child(
                         div()
                             .font_family(platform::MONO_FONT)
-                            .text_size(px(9.5))
+                            .text_size(px(10.))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(ca(DIM, (alpha * 255.0) as u8))
+                            .text_color(ca(MUTED, text_a))
                             .line_height(relative(1.))
                             .child("INITIALIZING"),
                     )
-                    .child(dots),
+                    .child(cursor),
             )
     }
 
     // -----------------------------------------------------------------------
-    // Title bar: compact HUD strip with brand tag and window controls
+    // Title bar: plain dark strip with brand tag and window controls
     // -----------------------------------------------------------------------
     fn render_titlebar(&self) -> impl IntoElement {
         let bar = div()
             .w_full()
-            .h(px(36.))
+            .h(px(34.))
             .flex()
             .flex_row()
             .items_center()
+            .bg(c(BG))
             .border_b_1()
-            .border_color(c(0x181834))
+            .border_color(c(LINE))
             .flex_none()
             .child(
                 div()
@@ -1379,8 +1316,8 @@ impl PhoenixLauncherApp {
                     .child(
                         div()
                             .relative()
-                            .w(px(18.))
-                            .h(px(18.))
+                            .w(px(16.))
+                            .h(px(16.))
                             .flex_none()
                             .child(
                                 canvas(
@@ -1390,24 +1327,14 @@ impl PhoenixLauncherApp {
                                         let top = bounds.origin.y.as_f32();
                                         let w = bounds.size.width.as_f32();
                                         let h = bounds.size.height.as_f32();
-                                        let radius = 5.0;
-                                        let tile = Bounds::new(
-                                            point(px(left), px(top)),
-                                            size(px(w), px(h)),
-                                        );
-                                        window.paint_quad(
-                                            fill(tile, c(0x14142C))
-                                                .corner_radii(Corners::all(px(radius))),
-                                        );
                                         paint_ghost(
                                             window,
                                             left + w * 0.5,
                                             top + h * 0.5,
-                                            w * 0.68,
-                                            c(TEXT),
-                                            c(0x14142C),
+                                            h * 0.86,
+                                            c(ACCENT),
+                                            c(BG),
                                         );
-                                        paint_outline(window, tile, radius, c(0x32326A));
                                     },
                                 )
                                 .absolute()
@@ -1418,27 +1345,27 @@ impl PhoenixLauncherApp {
                         div()
                             .font_family(platform::MONO_FONT)
                             .text_size(px(10.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(c(ACCENT_HOT))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(TEXT))
                             .line_height(relative(1.))
-                            .child("GHOST"),
+                            .child("DISCORD PHOENIX LAUNCHER"),
                     )
                     .child(
                         div()
                             .font_family(platform::MONO_FONT)
                             .text_size(px(10.))
-                            .text_color(c(0x3A3A66))
+                            .text_color(c(DIM))
                             .line_height(relative(1.))
-                            .child("/"),
+                            .child("//"),
                     )
                     .child(
                         div()
                             .font_family(platform::MONO_FONT)
                             .text_size(px(10.))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(0x7A7AA8))
+                            .text_color(c(ACCENT))
                             .line_height(relative(1.))
-                            .child("PHOENIX LAUNCHER"),
+                            .child("GHOST"),
                     ),
             );
         if platform::CUSTOM_WINDOW_CONTROLS {
@@ -1446,26 +1373,26 @@ impl PhoenixLauncherApp {
                 div()
                     .id("phoenix_min")
                     .w(px(42.))
-                    .h(px(36.))
+                    .h(px(34.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .window_control_area(WindowControlArea::Min)
                     .text_color(c(MUTED))
-                    .hover(|s| s.bg(ca(ACCENT, 70)).text_color(c(WHITE)))
+                    .hover(|s| s.bg(c(LINE)).text_color(c(TEXT)))
                     .child(Icon::new(IconName::WindowMinimize).small()),
             )
             .child(
                 div()
                     .id("phoenix_close")
                     .w(px(42.))
-                    .h(px(36.))
+                    .h(px(34.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .window_control_area(WindowControlArea::Close)
                     .text_color(c(MUTED))
-                    .hover(|s| s.bg(c(0xFF3D6E)).text_color(c(WHITE)))
+                    .hover(|s| s.bg(c(0xC42B3A)).text_color(c(WHITE)))
                     .child(Icon::new(IconName::WindowClose).small()),
             )
         } else {
@@ -1474,42 +1401,29 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Header: animated ring emblem with brand label and client build
+    // Header: badge, product title and client build line
     // -----------------------------------------------------------------------
-    fn render_header(&self, now: f64) -> impl IntoElement {
-        let emblem = canvas(
+    fn render_header(&self) -> impl IntoElement {
+        let badge = canvas(
             |_, _, _| (),
-            move |bounds, _, window, _| {
-                let left = bounds.origin.x.as_f32();
-                let top = bounds.origin.y.as_f32();
-                let w = bounds.size.width.as_f32();
-                let h = bounds.size.height.as_f32();
-                let cx = left + w * 0.5;
-                let cy = top + h * 0.5;
-                let side = w.min(h);
-
-                paint_radial_glow(window, cx, cy, side * 0.62, ca(ACCENT, 255), 10);
-
-                // Ring track and three orbiting arcs.
-                let r = side * 0.44;
-                paint_arc(window, cx, cy, r, 1.0, 0.0, TAU, ca(ACCENT, 46));
-                let head = (now as f32) * 0.95;
-                for i in 0..3 {
-                    let a0 = head + i as f32 * TAU / 3.0;
-                    paint_arc(window, cx, cy, r, 1.6, a0, 0.85, ca(ACCENT_HOT, 190));
-                }
-
-                // Inner glass disc and ghost emblem.
-                paint_circle(window, cx, cy, side * 0.35, c(CARD_2));
-                paint_arc(window, cx, cy, side * 0.35, 1.0, 0.0, TAU, ca(ACCENT_HOT, 96));
-                paint_ghost(window, cx, cy, side * 0.42, c(ACCENT_HOT), c(CARD_2));
+            |bounds, _, window, _| {
+                let cx = bounds.origin.x.as_f32() + bounds.size.width.as_f32() * 0.5;
+                let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
+                let side = 48.0;
+                let rect = Bounds::new(
+                    point(px(cx - side * 0.5), px(cy - side * 0.5)),
+                    size(px(side), px(side)),
+                );
+                window.paint_quad(fill(rect, c(PANEL)).corner_radii(Corners::all(px(4.))));
+                paint_outline(window, rect, 4.0, c(LINE));
+                paint_ghost(window, cx, cy, 28.0, c(ACCENT), c(PANEL));
             },
         )
-        .w(px(54.))
-        .h(px(54.))
+        .w(px(48.))
+        .h(px(48.))
         .flex_none();
 
-        let subtitle = if self.status.ok && !self.status.build_name.is_empty() {
+        let build = if self.status.ok && !self.status.build_name.is_empty() {
             self.status.build_name.clone()
         } else {
             "DESKTOP CONTROL".to_owned()
@@ -1522,21 +1436,12 @@ impl PhoenixLauncherApp {
             .flex_row()
             .items_center()
             .gap(px(12.))
-            .child(emblem)
+            .child(badge)
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .font_family(platform::MONO_FONT)
-                            .text_size(px(9.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(CYAN))
-                            .line_height(relative(1.))
-                            .child("GHOST // SYSTEM READY"),
-                    )
+                    .gap(px(3.))
                     .child(
                         div()
                             .text_size(px(20.))
@@ -1547,17 +1452,41 @@ impl PhoenixLauncherApp {
                     )
                     .child(
                         div()
-                            .font_family(platform::MONO_FONT)
-                            .text_size(px(9.5))
-                            .text_color(c(0x6E6EA0))
-                            .line_height(relative(1.))
-                            .child(subtitle),
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .font_family(platform::MONO_FONT)
+                                    .text_size(px(9.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(ACCENT))
+                                    .line_height(relative(1.))
+                                    .child("GHOST"),
+                            )
+                            .child(
+                                div()
+                                    .font_family(platform::MONO_FONT)
+                                    .text_size(px(9.5))
+                                    .text_color(c(DIM))
+                                    .line_height(relative(1.))
+                                    .child("/"),
+                            )
+                            .child(
+                                div()
+                                    .font_family(platform::MONO_FONT)
+                                    .text_size(px(9.5))
+                                    .text_color(c(MUTED))
+                                    .line_height(relative(1.))
+                                    .child(build),
+                            ),
                     ),
             )
     }
 
     // -----------------------------------------------------------------------
-    // Mode selector: two HUD cards with neon edges and animated glow
+    // Mode selector: two flat terminal cards with radio indicators
     // -----------------------------------------------------------------------
     fn render_selector(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let enabled = self.switch_enabled();
@@ -1565,16 +1494,16 @@ impl PhoenixLauncherApp {
         let vis = self.vis_tween.value;
         let hover_half = self.switch_hover_half;
 
-        let mut row = div().w_full().flex_none().flex().flex_row().gap(px(10.));
+        let mut row = div().w_full().flex_none().flex().flex_row().gap(px(8.));
         for (title, caption, mode) in [
-            ("LEGACY", "Standard client", Mode::Legacy),
-            ("PHOENIX", "Patched client", Mode::Phoenix),
+            ("Legacy", "Standard client", Mode::Legacy),
+            ("Phoenix", "Patched client", Mode::Phoenix),
         ] {
             let i = if mode == Mode::Phoenix { 1.0 } else { 0.0 };
             let sel = ((1.0 - (t - i).abs()).clamp(0.0, 1.0)) * vis;
             let hovered = enabled && hover_half == Some(mode);
             let hover_amt = if hovered { 1.0 } else { 0.0 };
-            let dim = if enabled { 1.0 } else { 0.42 };
+            let dim = if enabled { 1.0 } else { 0.45 };
             let id_str = if mode == Mode::Phoenix {
                 "phoenix_mode_phoenix"
             } else {
@@ -1584,99 +1513,78 @@ impl PhoenixLauncherApp {
             let shell = canvas(
                 |_, _, _| (),
                 move |bounds, _, window, _| {
-                    window.paint_quad(fill(bounds, c(CARD)).corner_radii(Corners::all(px(14.))));
-                    if sel > 0.01 {
-                        window.paint_quad(
-                            fill(bounds, ca(ACCENT, (34.0 * sel * dim) as u8))
-                                .corner_radii(Corners::all(px(14.))),
-                        );
-                    }
+                    let left = bounds.origin.x.as_f32();
+                    let top = bounds.origin.y.as_f32();
+                    let h = bounds.size.height.as_f32();
+
+                    let base = if enabled {
+                        lerp_color(0x10161F, 0x211A10, sel)
+                    } else {
+                        c(0x0C1016)
+                    };
+                    window.paint_quad(fill(bounds, base).corner_radii(Corners::all(px(4.))));
                     if hover_amt > 0.0 {
                         window.paint_quad(
-                            fill(bounds, ca(WHITE, 8)).corner_radii(Corners::all(px(14.))),
+                            fill(bounds, ca(WHITE, 9)).corner_radii(Corners::all(px(4.))),
                         );
                     }
-                    let border = lerp_color(0x1E1E42, ACCENT_HOT, sel.max(hover_amt * 0.45));
-                    paint_outline(window, bounds, 14.0, border);
-                    paint_brackets(
-                        window,
-                        bounds,
-                        7.0,
-                        8.0,
-                        1.4,
-                        ca(ACCENT_HOT, (sel * 170.0 + hover_amt * 60.0) as u8),
-                    );
+                    let border = if enabled {
+                        lerp_color(LINE, ACCENT, sel.max(hover_amt * 0.5))
+                    } else {
+                        c(0x18202B)
+                    };
+                    paint_outline(window, bounds, 4.0, border);
+
+                    // Left accent bar marks the active card.
                     if sel > 0.01 {
-                        let w = bounds.size.width.as_f32();
-                        let h = bounds.size.height.as_f32();
-                        let bx = bounds.origin.x.as_f32() + 16.0;
-                        let by = bounds.origin.y.as_f32() + h - 8.0;
                         let bar = Bounds::new(
-                            point(px(bx), px(by)),
-                            size(px((w - 32.0) * sel * dim), px(2.0)),
+                            point(px(left + 1.0), px(top + 8.0)),
+                            size(px(2.5), px((h - 16.0).max(0.0) * sel * dim)),
                         );
-                        window.paint_quad(
-                            fill(bar, c(ACCENT_HOT)).corner_radii(Corners::all(px(1.))),
-                        );
+                        window.paint_quad(fill(bar, c(ACCENT)));
                     }
                 },
             )
             .absolute()
             .inset_0();
 
-            let m = mode;
-            let icon = canvas(
+            let radio = canvas(
                 |_, _, _| (),
                 move |bounds, _, window, _| {
                     let left = bounds.origin.x.as_f32();
                     let top = bounds.origin.y.as_f32();
                     let w = bounds.size.width.as_f32();
                     let h = bounds.size.height.as_f32();
-                    let cx = left + w * 0.5;
-                    let cy = top + h * 0.5;
-                    if m == Mode::Phoenix {
-                        let color = lerp_rgba(c(MUTED), c(ACCENT_HOT), sel);
-                        paint_ghost(window, cx, cy, h * 0.92, color, c(CARD));
-                    } else {
-                        let color = lerp_rgba(c(MUTED), c(TEXT), sel);
-                        let bw = w * 0.78;
-                        let bh = h * 0.56;
+                    let ring = lerp_color(0x6C7A8C, ACCENT, sel);
+                    paint_outline(window, bounds, 3.0, ring);
+                    let _ = (left, top, w, h);
+                    if sel > 0.01 {
+                        let inner = 6.0;
                         let rect = Bounds::new(
-                            point(px(cx - bw * 0.5), px(cy - bh * 0.5 - 1.0)),
-                            size(px(bw), px(bh)),
+                            point(px(left + (w - inner) * 0.5), px(top + (h - inner) * 0.5)),
+                            size(px(inner), px(inner)),
                         );
-                        paint_outline(window, rect, 2.5, color);
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(px(cx - 1.0), px(rect.origin.y.as_f32() + bh)),
-                                size(px(2.0), px(h * 0.12)),
-                            ),
-                            color,
-                        ));
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(px(cx - bw * 0.26), px(cy + h * 0.30)),
-                                size(px(bw * 0.52), px(1.6)),
-                            ),
-                            color,
-                        ));
+                        window.paint_quad(
+                            fill(rect, Rgba { a: sel * dim, ..c(ACCENT) })
+                                .corner_radii(Corners::all(px(2.))),
+                        );
                     }
                 },
             )
-            .w(px(22.))
-            .h(px(22.))
+            .w(px(14.))
+            .h(px(14.))
             .flex_none();
 
-            let title_color = lerp_rgba(c(if enabled { 0x8C8CBC } else { 0x4A4A74 }), c(WHITE), sel);
+            let title_color = lerp_rgba(c(if enabled { 0xB8C2CE } else { 0x5A6675 }), c(TEXT), sel);
             let caption_color =
-                lerp_rgba(c(if enabled { 0x5E5E8E } else { 0x3C3C60 }), c(ACCENT_HOT), sel);
+                lerp_rgba(c(if enabled { 0x7C8A9C } else { 0x4A5564 }), c(0xC7B08A), sel);
 
             let mut card = div()
                 .id(id_str)
                 .relative()
                 .flex_1()
-                .h(px(70.))
-                .rounded(px(14.))
+                .h(px(60.))
+                .rounded(px(4.))
                 .overflow_hidden()
                 .child(shell)
                 .child(
@@ -1687,42 +1595,30 @@ impl PhoenixLauncherApp {
                         .flex_row()
                         .items_center()
                         .gap(px(10.))
-                        .px(px(13.))
-                        .child(icon)
+                        .pl(px(13.))
+                        .pr(px(10.))
+                        .child(radio)
                         .child(
                             div()
                                 .flex()
                                 .flex_col()
-                                .gap(px(4.))
+                                .gap(px(3.))
                                 .child(
                                     div()
-                                        .font_family(platform::MONO_FONT)
-                                        .text_size(px(11.5))
-                                        .font_weight(FontWeight::BOLD)
+                                        .text_size(px(13.))
+                                        .font_weight(FontWeight::SEMIBOLD)
                                         .line_height(relative(1.))
                                         .text_color(title_color)
                                         .child(title),
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(9.5))
+                                        .text_size(px(10.5))
                                         .font_weight(FontWeight::MEDIUM)
                                         .line_height(relative(1.))
                                         .text_color(caption_color)
                                         .child(caption),
                                 ),
-                        )
-                        .child(div().flex_1())
-                        .child(
-                            div()
-                                .w(px(6.))
-                                .h(px(6.))
-                                .flex_none()
-                                .rounded(px(3.))
-                                .bg(Rgba {
-                                    a: sel * 0.95,
-                                    ..c(CYAN)
-                                }),
                         ),
                 );
 
@@ -1731,8 +1627,8 @@ impl PhoenixLauncherApp {
                     .cursor_pointer()
                     .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
                         let next = if *hovered {
-                            Some(m)
-                        } else if this.switch_hover_half == Some(m) {
+                            Some(mode)
+                        } else if this.switch_hover_half == Some(mode) {
                             None
                         } else {
                             this.switch_hover_half
@@ -1743,7 +1639,7 @@ impl PhoenixLauncherApp {
                         }
                     }))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                        this.select_mode(cx, m);
+                        this.select_mode(cx, mode);
                     }));
             }
             row = row.child(card);
@@ -1752,7 +1648,7 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Command bar: live status indicator, progress line and Launch button
+    // Command bar: status LED, status text, progress line and Launch button
     // -----------------------------------------------------------------------
     fn render_command(&self, now: f64, cx: &mut Context<Self>) -> impl IntoElement {
         let line = self.derive_status(now);
@@ -1769,7 +1665,7 @@ impl PhoenixLauncherApp {
         let busy = self.busy;
         let has_progress = self.busy && self.busy_progress.is_some();
         let progress_t = self.progress_tween.value.clamp(0.0, 1.0);
-        let text_right = if show_launch { 126.0 } else { 12.0 };
+        let text_right = if show_launch { 124.0 } else { 12.0 };
 
         let shell = canvas(
             |_, _, _| (),
@@ -1778,52 +1674,38 @@ impl PhoenixLauncherApp {
                 let top = bounds.origin.y.as_f32();
                 let w = bounds.size.width.as_f32();
                 let h = bounds.size.height.as_f32();
-                let fill_color = if notice_on { ca(WARN, 12) } else { c(CARD) };
-                window.paint_quad(fill(bounds, fill_color).corner_radii(Corners::all(px(14.))));
+                let fill_color = if notice_on { ca(WARN, 16) } else { c(PANEL) };
+                window.paint_quad(fill(bounds, fill_color).corner_radii(Corners::all(px(4.))));
                 paint_outline(
                     window,
                     bounds,
-                    14.0,
-                    if notice_on { ca(WARN, 130) } else { c(0x20204A) },
+                    4.0,
+                    if notice_on { ca(WARN, 170) } else { c(LINE) },
                 );
 
                 let cy = top + h * 0.5 - if has_progress { 4.0 } else { 0.0 };
-                let dx = left + 22.0;
+                let dx = left + 16.0;
                 if pulse {
-                    let phase = (now * 1.15).fract() as f32;
+                    let phase = (now * 1.1).fract() as f32;
                     let breathe = 0.5 + 0.5 * (phase * TAU).cos();
-                    paint_circle(window, dx, cy, 6.0, ca(OK, (18.0 + 70.0 * breathe) as u8));
+                    paint_circle(window, dx, cy, 5.5, ca(OK, (16.0 + 55.0 * breathe) as u8));
                     paint_circle(window, dx, cy, 3.0, c(OK));
                 } else if busy || tone == Tone::Busy {
-                    for k in 0..3 {
-                        let a0 = (now as f32) * 5.5 + k as f32 * TAU / 3.0;
-                        paint_arc(
-                            window,
-                            dx,
-                            cy,
-                            5.2,
-                            1.6,
-                            a0,
-                            TAU / 4.0,
-                            c(if k == 0 { CYAN } else { ACCENT_HOT }),
-                        );
-                    }
+                    let on = (now * 3.0).fract() < 0.5;
+                    paint_circle(window, dx, cy, 3.2, if on { c(ACCENT) } else { ca(ACCENT, 70) });
                 } else {
-                    let dot = tone_dot(tone);
-                    paint_circle(window, dx, cy, 5.2, ca(dot, 40));
-                    paint_circle(window, dx, cy, 2.8, c(dot));
+                    paint_circle(window, dx, cy, 3.2, c(tone_dot(tone)));
                 }
 
                 if has_progress {
-                    let tx = left + 14.0;
-                    let tw = (w - 28.0).max(0.0);
-                    let ty = top + h - 9.0;
-                    let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(2.6)));
-                    window.paint_quad(fill(track, c(0x18183A)).corner_radii(Corners::all(px(1.3))));
-                    let fw = (tw * progress_t).max(3.0).min(tw);
-                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(2.6)));
-                    window.paint_quad(fill(bar, c(ACCENT_HOT)).corner_radii(Corners::all(px(1.3))));
-                    paint_circle(window, tx + fw, ty + 1.3, 2.4, c(CYAN));
+                    let tx = left + 12.0;
+                    let tw = (w - 24.0).max(0.0);
+                    let ty = top + h - 8.0;
+                    let track = Bounds::new(point(px(tx), px(ty)), size(px(tw), px(2.0)));
+                    window.paint_quad(fill(track, c(0x1A2430)));
+                    let fw = (tw * progress_t).max(2.0).min(tw);
+                    let bar = Bounds::new(point(px(tx), px(ty)), size(px(fw), px(2.0)));
+                    window.paint_quad(fill(bar, c(ACCENT)));
                 }
             },
         )
@@ -1833,25 +1715,25 @@ impl PhoenixLauncherApp {
         let mut row = div()
             .relative()
             .w_full()
-            .h(px(56.))
+            .h(px(54.))
             .flex_none()
             .child(shell)
             .child(
                 div()
                     .absolute()
-                    .left(px(40.))
+                    .left(px(32.))
                     .right(px(text_right))
                     .top(px(2.))
-                    .bottom(px(if has_progress { 12. } else { 2. }))
+                    .bottom(px(if has_progress { 11. } else { 2. }))
                     .flex()
                     .items_center()
                     .overflow_hidden()
                     .child(
                         div()
                             .w_full()
-                            .text_size(px(11.5))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .line_height(relative(1.2))
+                            .text_size(px(12.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .line_height(relative(1.25))
                             .text_color(c(tone_color(tone)))
                             .whitespace_normal()
                             .child(line.text.clone()),
@@ -1863,48 +1745,20 @@ impl PhoenixLauncherApp {
                 |_, _, _| (),
                 move |bounds, _, window, _| {
                     let left = bounds.origin.x.as_f32();
-                    let top = bounds.origin.y.as_f32() + if launch_down { 1.5 } else { 0.0 };
-                    let w = bounds.size.width.as_f32();
-                    let h = bounds.size.height.as_f32();
-                    let rect = Bounds::new(point(px(left), px(top)), size(px(w), px(h)));
-
-                    let glow_amt = 0.25 + 0.75 * launch_hover;
-                    let glow = Bounds::new(
-                        point(px(left - 3.0), px(top - 3.0)),
-                        size(px(w + 6.0), px(h + 6.0)),
+                    let top = bounds.origin.y.as_f32() + if launch_down { 1.0 } else { 0.0 };
+                    let rect = Bounds::new(
+                        point(px(left), px(top)),
+                        bounds.size,
                     );
-                    window.paint_quad(
-                        fill(glow, ca(ACCENT, (62.0 * glow_amt) as u8))
-                            .corner_radii(Corners::all(px(13.))),
-                    );
-
                     let body = if launch_down {
                         c(ACCENT_DARK)
                     } else {
-                        lerp_color(ACCENT, ACCENT_HOT, 0.55 * launch_hover)
+                        lerp_color(ACCENT, ACCENT_HOT, launch_hover)
                     };
-                    window.paint_quad(fill(rect, body).corner_radii(Corners::all(px(10.))));
-
-                    let hi = Bounds::new(
-                        point(px(left + 9.0), px(top + 1.5)),
-                        size(px((w - 18.0).max(0.0)), px(1.2)),
-                    );
-                    window.paint_quad(fill(hi, ca(WHITE, 72)).corner_radii(Corners::all(px(0.6))));
-
+                    window.paint_quad(fill(rect, body).corner_radii(Corners::all(px(4.))));
                     if launch_hover > 0.02 && !launch_down {
-                        let phase = ((now * 0.9) % 1.0) as f32;
-                        let band_w = 18.0;
-                        let bx = left + 5.0 + (w - band_w - 10.0) * phase;
-                        let band = Bounds::new(
-                            point(px(bx), px(top + 2.5)),
-                            size(px(band_w), px(h - 5.0)),
-                        );
-                        window.paint_quad(
-                            fill(band, ca(WHITE, (26.0 * launch_hover) as u8))
-                                .corner_radii(Corners::all(px(6.))),
-                        );
+                        paint_outline(window, rect, 4.0, ca(WHITE, (70.0 * launch_hover) as u8));
                     }
-                    paint_outline(window, rect, 10.0, ca(WHITE, if launch_down { 20 } else { 54 }));
                 },
             )
             .absolute()
@@ -1916,12 +1770,12 @@ impl PhoenixLauncherApp {
                     let left = bounds.origin.x.as_f32();
                     let cy = bounds.origin.y.as_f32() + bounds.size.height.as_f32() * 0.5;
                     let mut path = PathBuilder::fill();
-                    path.move_to(point(px(left + 1.0), px(cy - 4.2)));
-                    path.line_to(point(px(left + 1.0), px(cy + 4.2)));
-                    path.line_to(point(px(left + 7.8), px(cy)));
+                    path.move_to(point(px(left + 1.0), px(cy - 4.0)));
+                    path.line_to(point(px(left + 1.0), px(cy + 4.0)));
+                    path.line_to(point(px(left + 7.4), px(cy)));
                     path.close();
                     if let Ok(path) = path.build() {
-                        window.paint_path(path, c(WHITE));
+                        window.paint_path(path, c(0x0A0C10));
                     }
                 },
             )
@@ -1929,13 +1783,13 @@ impl PhoenixLauncherApp {
             .h(px(9.))
             .flex_none();
 
-            let content_shift = if launch_down { 1.5 } else { 0.0 };
+            let content_shift = if launch_down { 1.0 } else { 0.0 };
             let launch_button = div()
                 .id("phoenix_launch")
                 .absolute()
-                .right(px(6.))
-                .top(px(8.))
-                .w(px(108.))
+                .right(px(7.))
+                .top(px(7.))
+                .w(px(104.))
                 .h(px(40.))
                 .cursor_pointer()
                 .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
@@ -2001,7 +1855,7 @@ impl PhoenixLauncherApp {
                                 .text_size(px(11.5))
                                 .font_weight(FontWeight::BOLD)
                                 .line_height(relative(1.))
-                                .text_color(c(WHITE))
+                                .text_color(c(0x0A0C10))
                                 .child("LAUNCH"),
                         ),
                 );
@@ -2011,12 +1865,15 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
-    // Activity card: HUD console log
+    // Activity card: plain terminal log panel
     // -----------------------------------------------------------------------
-    fn render_activity(&self, now: f64) -> impl IntoElement {
+    fn render_activity(&self) -> impl IntoElement {
         let shell = canvas(
             |_, _, _| (),
-            |bounds, _, window, _| paint_hud_panel(window, bounds, 14.0),
+            |bounds, _, window, _| {
+                window.paint_quad(fill(bounds, c(PANEL)).corner_radii(Corners::all(px(4.))));
+                paint_outline(window, bounds, 4.0, c(LINE));
+            },
         )
         .absolute()
         .inset_0();
@@ -2028,13 +1885,20 @@ impl PhoenixLauncherApp {
             .flex_row()
             .items_center()
             .justify_between()
-            .child(hud_label("ACTIVITY"))
             .child(
                 div()
                     .font_family(platform::MONO_FONT)
-                    .text_size(px(9.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(0x6E6EA0))
+                    .text_size(px(9.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(MUTED))
+                    .line_height(relative(1.))
+                    .child("ACTIVITY LOG"),
+            )
+            .child(
+                div()
+                    .font_family(platform::MONO_FONT)
+                    .text_size(px(9.5))
+                    .text_color(c(DIM))
                     .line_height(relative(1.))
                     .child(format!(
                         "{count:02} {}",
@@ -2048,18 +1912,26 @@ impl PhoenixLauncherApp {
             .min_h_0()
             .w_full()
             .overflow_hidden()
-            .rounded(px(14.))
+            .rounded(px(4.))
             .child(shell)
             .child(
                 div()
                     .relative()
                     .size_full()
-                    .px(px(13.))
-                    .pt(px(11.))
-                    .pb(px(10.))
+                    .px(px(12.))
+                    .pt(px(10.))
+                    .pb(px(9.))
                     .flex()
                     .flex_col()
                     .child(header)
+                    .child(
+                        div()
+                            .mt(px(2.))
+                            .w_full()
+                            .h(px(1.))
+                            .flex_none()
+                            .bg(c(LINE)),
+                    )
                     .child(
                         div()
                             .mt(px(8.))
@@ -2067,101 +1939,64 @@ impl PhoenixLauncherApp {
                             .flex_1()
                             .min_h_0()
                             .w_full()
-                            .child(self.render_log(now))
+                            .child(self.render_log())
                             .child(self.render_scrollbar()),
                     ),
             )
     }
 
-    fn render_log(&self, now: f64) -> impl IntoElement {
-        let mut content = div().w_full().min_h_full().flex().flex_col().gap(px(7.));
-        for entry in &self.log {
+    fn render_log(&self) -> impl IntoElement {
+        let mut content = div().w_full().min_h_full().flex().flex_col().gap(px(6.));
+        if self.log.is_empty() {
             content = content.child(
                 div()
-                    .w_full()
-                    .flex()
-                    .flex_row()
-                    .items_start()
-                    .child(
-                        div()
-                            .w(px(42.))
-                            .flex_none()
-                            .pt(px(1.5))
-                            .font_family(platform::MONO_FONT)
-                            .text_size(px(9.))
-                            .text_color(c(0x5C5C8C))
-                            .line_height(relative(1.))
-                            .child(entry.time.clone()),
-                    )
-                    .child(
-                        div()
-                            .mt(px(1.5))
-                            .w(px(2.5))
-                            .h(px(11.))
-                            .flex_none()
-                            .rounded(px(1.25))
-                            .bg(c(entry.tag.color())),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .ml(px(7.))
-                            .text_size(px(11.5))
-                            .line_height(relative(1.25))
-                            .text_color(c(entry.tag.text_color()))
-                            .whitespace_normal()
-                            .child(entry.text.clone()),
-                    ),
+                    .pt(px(2.))
+                    .text_size(px(11.5))
+                    .text_color(c(DIM))
+                    .line_height(relative(1.3))
+                    .child("No activity yet"),
             );
-        }
-
-        // Idle-state emblem so the console never looks empty.
-        if self.log.len() <= 1 {
-            let pulse_a = 0.55 + 0.35 * ((now * 2.1).sin() as f32 * 0.5 + 0.5);
-            let mark = canvas(
-                |_, _, _| (),
-                move |bounds, _, window, _| {
-                    let left = bounds.origin.x.as_f32();
-                    let top = bounds.origin.y.as_f32();
-                    let w = bounds.size.width.as_f32();
-                    let h = bounds.size.height.as_f32();
-                    let cx = left + w * 0.5;
-                    let cy = top + h * 0.5;
-                    paint_radial_glow(window, cx, cy, h * 0.62, ca(ACCENT_HOT, 255), 8);
-                    paint_ghost(
-                        window,
-                        cx,
-                        cy,
-                        h * 0.7,
-                        ca(ACCENT_HOT, (pulse_a * 255.0) as u8),
-                        c(CARD),
-                    );
-                },
-            )
-            .w(px(34.))
-            .h(px(34.))
-            .flex_none();
-            content = content.child(
-                div()
-                    .flex_1()
-                    .w_full()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(8.))
-                    .child(mark)
-                    .child(
-                        div()
-                            .font_family(platform::MONO_FONT)
-                            .text_size(px(9.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(0x5C5C8C))
-                            .line_height(relative(1.))
-                            .child("AWAITING SIGNAL"),
-                    ),
-            );
+        } else {
+            for entry in &self.log {
+                content = content.child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_row()
+                        .items_start()
+                        .child(
+                            div()
+                                .w(px(44.))
+                                .flex_none()
+                                .pt(px(1.8))
+                                .font_family(platform::MONO_FONT)
+                                .text_size(px(9.5))
+                                .text_color(c(0x6D8FA3))
+                                .line_height(relative(1.))
+                                .child(entry.time.clone()),
+                        )
+                        .child(
+                            div()
+                                .mt(px(1.5))
+                                .w(px(2.5))
+                                .h(px(12.))
+                                .flex_none()
+                                .rounded(px(1.))
+                                .bg(c(entry.tag.color())),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .ml(px(7.))
+                                .text_size(px(11.5))
+                                .line_height(relative(1.3))
+                                .text_color(c(entry.tag.text_color()))
+                                .whitespace_normal()
+                                .child(entry.text.clone()),
+                        ),
+                );
+            }
         }
 
         div()
@@ -2175,10 +2010,10 @@ impl PhoenixLauncherApp {
     fn render_scrollbar(&self) -> impl IntoElement {
         let track_clear: Hsla = ca(TRACK, 0).into();
         let border_clear: Hsla = ca(BORDER, 0).into();
-        let thumb_idle = ca(ACCENT_HOT, 120);
-        let thumb_hover = ca(ACCENT_HOT, 255);
-        let thumb_active = ca(ACCENT_HOT, 220);
-        let track_hover_bg: Hsla = ca(ACCENT_HOT, 30).into();
+        let thumb_idle = ca(ACCENT, 120);
+        let thumb_hover = ca(ACCENT, 240);
+        let thumb_active = ca(ACCENT, 200);
+        let track_hover_bg: Hsla = ca(ACCENT, 26).into();
         Scrollbar::vertical(&self.log_scroll)
             .id("phoenix_activity_scrollbar")
             .viewport_from_layout()
@@ -2208,7 +2043,7 @@ impl PhoenixLauncherApp {
                             .bg(thumb_idle)
                             .width(px(3.))
                             .inset(px(0.5))
-                            .radius(px(2.))
+                            .radius(px(1.))
                             .min_length(px(18.))
                     })
                     .thumb_hover(|thumb| {
@@ -2216,7 +2051,7 @@ impl PhoenixLauncherApp {
                             .bg(thumb_hover)
                             .width(px(3.))
                             .inset(px(0.5))
-                            .radius(px(2.))
+                            .radius(px(1.))
                             .min_length(px(18.))
                     })
                     .thumb_active(|thumb| {
@@ -2224,16 +2059,16 @@ impl PhoenixLauncherApp {
                             .bg(thumb_active)
                             .width(px(3.))
                             .inset(px(0.5))
-                            .radius(px(2.))
+                            .radius(px(1.))
                             .min_length(px(18.))
                     })
             })
     }
 
     // -----------------------------------------------------------------------
-    // Footer: developer credit and animated Instagram button
+    // Footer: developer credit and Instagram button
     // -----------------------------------------------------------------------
-    fn render_footer(&self, _now: f64, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let hover = self.discord_hover_tween.value;
         let down = self.discord_down;
 
@@ -2245,40 +2080,24 @@ impl PhoenixLauncherApp {
                 let w = bounds.size.width.as_f32();
                 let h = bounds.size.height.as_f32();
                 let rect = Bounds::new(point(px(left), px(top)), size(px(w), px(h)));
-
-                if hover > 0.02 && !down {
-                    let glow = Bounds::new(
-                        point(px(left - 3.0), px(top - 3.0)),
-                        size(px(w + 6.0), px(h + 6.0)),
-                    );
-                    window.paint_quad(
-                        fill(glow, ca(0xE1306C, (64.0 * hover) as u8))
-                            .corner_radii(Corners::all(px(13.))),
-                    );
-                }
-
                 let bg = if down {
-                    c(0x7A1E4C)
+                    c(0x2A1720)
                 } else {
-                    lerp_color(0x101024, 0x2A1238, hover)
+                    lerp_color(0x0F141C, 0x1D1219, hover)
                 };
-                window.paint_quad(fill(rect, bg).corner_radii(Corners::all(px(10.))));
-                let border = if down {
-                    c(0xF58529)
-                } else {
-                    lerp_color(0x23234A, 0xE1306C, hover)
-                };
-                paint_outline(window, rect, 10.0, border);
+                window.paint_quad(fill(rect, bg).corner_radii(Corners::all(px(4.))));
+                paint_outline(
+                    window,
+                    rect,
+                    4.0,
+                    lerp_color(LINE, 0xE0437F, hover),
+                );
             },
         )
         .absolute()
         .inset_0();
 
-        let fg = if down {
-            c(WHITE)
-        } else {
-            lerp_color(MUTED, TEXT, hover)
-        };
+        let fg = if down { c(WHITE) } else { lerp_color(MUTED, TEXT, hover) };
         let icon = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
@@ -2288,15 +2107,15 @@ impl PhoenixLauncherApp {
                 paint_instagram_mark(window, left, top, side, fg);
             },
         )
-        .w(px(16.))
-        .h(px(16.))
+        .w(px(14.))
+        .h(px(14.))
         .flex_none();
 
         let instagram = div()
             .id("ghost_instagram")
             .relative()
-            .w(px(112.))
-            .h(px(34.))
+            .w(px(104.))
+            .h(px(32.))
             .flex_none()
             .cursor_pointer()
             .tooltip(|window, cx| Tooltip::new("Open Instagram — @appuz.404").build(window, cx))
@@ -2357,7 +2176,7 @@ impl PhoenixLauncherApp {
                     .left(px(0.))
                     .right(px(0.))
                     .top(px(if down { 1.0 } else { 0.0 }))
-                    .h(px(34.))
+                    .h(px(32.))
                     .flex()
                     .flex_row()
                     .items_center()
@@ -2382,11 +2201,11 @@ impl PhoenixLauncherApp {
             .child(
                 div()
                     .font_family(platform::MONO_FONT)
-                    .text_size(px(10.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(c(ACCENT_HOT))
+                    .text_size(px(9.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(ACCENT))
                     .line_height(relative(1.))
-                    .child(format!("DEV // {DEV_NAME}")),
+                    .child(DEV_NAME),
             )
             .child(
                 div()
@@ -2394,17 +2213,16 @@ impl PhoenixLauncherApp {
                     .h(px(3.))
                     .flex_none()
                     .rounded(px(1.5))
-                    .bg(c(0x34345E)),
+                    .bg(c(0x3A4858)),
             )
             .child(
                 div()
                     .id("ghost_github")
                     .cursor_pointer()
                     .font_family(platform::MONO_FONT)
-                    .text_size(px(9.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(9.5))
+                    .text_color(c(MUTED))
                     .line_height(relative(1.))
-                    .text_color(c(0x6E6EA0))
                     .hover(|s| s.text_color(c(TEXT)))
                     .tooltip(|window, cx| Tooltip::new("Open GitHub profile").build(window, cx))
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -2445,11 +2263,11 @@ impl PhoenixLauncherApp {
             .pt(px(12.))
             .pb(px(12.))
             .gap(px(10.))
-            .child(self.render_header(now))
+            .child(self.render_header())
             .child(self.render_selector(cx))
             .child(self.render_command(now, cx))
-            .child(self.render_activity(now))
-            .child(self.render_footer(now, cx))
+            .child(self.render_activity())
+            .child(self.render_footer(cx))
     }
 }
 
@@ -2467,7 +2285,7 @@ impl Render for PhoenixLauncherApp {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds, _, window, _| paint_backdrop(window, bounds, now),
+                    |bounds, _, window, _| paint_backdrop(window, bounds),
                 )
                 .absolute()
                 .inset_0(),
@@ -2657,88 +2475,29 @@ fn paint_ghost(
     }
 }
 
-/// Soft multi-layer glow disc used behind emblems and buttons.
-fn paint_radial_glow(
-    window: &mut Window,
-    cx: f32,
-    cy: f32,
-    radius: f32,
-    color: Rgba,
-    layers: u32,
-) {
-    for i in (1..=layers).rev() {
-        let frac = i as f32 / layers as f32;
-        let col = Rgba {
-            a: color.a * 0.085,
-            ..color
-        };
-        paint_circle(window, cx, cy, radius * frac, col);
-    }
-}
-
-/// Pair of tiny L-shaped HUD brackets at each corner of a panel.
-fn paint_brackets(
-    window: &mut Window,
-    bounds: Bounds<Pixels>,
-    inset: f32,
-    len: f32,
-    thickness: f32,
-    color: Rgba,
-) {
-    if color.a <= 0.004 {
-        return;
-    }
-    let l = bounds.origin.x.as_f32() + inset;
-    let t = bounds.origin.y.as_f32() + inset;
-    let r = bounds.origin.x.as_f32() + bounds.size.width.as_f32() - inset;
-    let b = bounds.origin.y.as_f32() + bounds.size.height.as_f32() - inset;
-    for (x, y, sx, sy) in [
-        (l, t, 1.0, 1.0),
-        (r, t, -1.0, 1.0),
-        (l, b, 1.0, -1.0),
-        (r, b, -1.0, -1.0),
-    ] {
-        let hx = if sx > 0.0 { x } else { x - len };
-        window.paint_quad(fill(
-            Bounds::new(point(px(hx), px(y - thickness * 0.5)), size(px(len), px(thickness))),
-            color,
-        ));
-        let vy = if sy > 0.0 { y } else { y - len };
-        window.paint_quad(fill(
-            Bounds::new(point(px(x - thickness * 0.5), px(vy)), size(px(thickness), px(len))),
-            color,
-        ));
-    }
-}
-
-/// Shared HUD card shell: dark surface, hairline border, accent brackets.
-fn paint_hud_panel(window: &mut Window, bounds: Bounds<Pixels>, radius: f32) {
-    window.paint_quad(fill(bounds, c(CARD)).corner_radii(Corners::all(px(radius))));
-    paint_outline(window, bounds, radius, c(0x20204A));
-    paint_brackets(window, bounds, radius * 0.55, 8.0, 1.4, ca(ACCENT_HOT, 120));
-}
-
-/// Full-window ambient backdrop: drifting violet and cyan glows, a faint
-/// blueprint grid and one slow scan line.
-fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, now: f64) {
+/// Full-window backdrop: flat dark surface with a faint blueprint grid and a
+/// soft amber wash at the top. Kept quiet so text stays easy to read.
+fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>) {
     window.paint_quad(fill(bounds, c(BG)));
     let left = bounds.origin.x.as_f32();
     let top = bounds.origin.y.as_f32();
     let w = bounds.size.width.as_f32();
     let h = bounds.size.height.as_f32();
 
-    let gx = left + w * (0.22 + 0.06 * (now * 0.33).sin() as f32);
-    let gy = top + h * (0.10 + 0.03 * (now * 0.27).cos() as f32);
-    paint_radial_glow(window, gx, gy, w * 0.62, ca(ACCENT, 255), 12);
-
-    let cx2 = left + w * (0.86 + 0.05 * (now * 0.23).cos() as f32);
-    let cy2 = top + h * (0.88 + 0.04 * (now * 0.31).sin() as f32);
-    paint_radial_glow(window, cx2, cy2, w * 0.55, ca(CYAN, 255), 10);
+    // Soft top wash.
+    for i in 0..8 {
+        let band_h = 22.0;
+        let band = Bounds::new(
+            point(px(left), px(top + i as f32 * band_h)),
+            size(px(w), px(band_h)),
+        );
+        window.paint_quad(fill(band, ca(ACCENT, (9 - i) as u8)));
+    }
 
     // Blueprint grid.
-    let step = 34.0;
-    let grid_color = ca(ACCENT_HOT, 12);
-    let mut x = left + 8.0;
+    let step = 40.0;
+    let grid_color = ca(0x8FA3B8, 7);
+    let mut x = left + 12.0;
     while x < left + w {
         window.paint_quad(fill(
             Bounds::new(point(px(x), px(top)), size(px(1.0), px(h))),
@@ -2746,7 +2505,7 @@ fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, now: f64) {
         ));
         x += step;
     }
-    let mut y = top + 10.0;
+    let mut y = top + 12.0;
     while y < top + h {
         window.paint_quad(fill(
             Bounds::new(point(px(left), px(y)), size(px(w), px(1.0))),
@@ -2754,13 +2513,6 @@ fn paint_backdrop(window: &mut Window, bounds: Bounds<Pixels>, now: f64) {
         ));
         y += step;
     }
-
-    // Slow scan line.
-    let scan = ((now * 22.0) % (h as f64)) as f32;
-    window.paint_quad(fill(
-        Bounds::new(point(px(left), px(top + scan)), size(px(w), px(1.0))),
-        ca(CYAN, 28),
-    ));
 }
 
 /// Instagram glyph: rounded-square camera outline, lens ring and corner dot.
@@ -2787,30 +2539,6 @@ fn paint_instagram_mark(
         side * 0.075,
         color,
     );
-}
-
-fn hud_label(text: &'static str) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(6.))
-        .child(
-            div()
-                .w(px(4.))
-                .h(px(9.))
-                .rounded(px(2.))
-                .bg(c(ACCENT_HOT)),
-        )
-        .child(
-            div()
-                .font_family(platform::MONO_FONT)
-                .text_size(px(9.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(0x8E8EC2))
-                .line_height(relative(1.))
-                .child(text),
-        )
 }
 
 // ---------------------------------------------------------------------------
@@ -3138,7 +2866,7 @@ fn main() {
                 }),
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(424.), px(500.)),
+                    size(px(420.), px(492.)),
                     cx,
                 ))),
                 focus: true,
