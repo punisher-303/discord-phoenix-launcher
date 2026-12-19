@@ -3875,3 +3875,371 @@ mod update_tests {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Equicord plugins: patch the selected client with the official Equilotl CLI
+// ---------------------------------------------------------------------------
+pub const EQUILOTL_RELEASES_API: &str =
+    "https://api.github.com/repos/Equicord/Equilotl/releases?per_page=10";
+const EQUILOTL_DOWNLOAD_PREFIX: &str = "https://github.com/Equicord/Equilotl/releases/download/";
+
+/// Which client the plugin patch is for. Only the selected client is patched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PluginTarget {
+    Phoenix,
+    Legacy,
+}
+
+impl PluginTarget {
+    pub fn display_name(self) -> &'static str {
+        match self {
+            PluginTarget::Phoenix => "Phoenix",
+            PluginTarget::Legacy => "Legacy",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EquilotlRelease {
+    tag: String,
+    asset_name: String,
+    url: String,
+    size: u64,
+}
+
+/// Equilotl CLI file name for the running platform.
+pub fn equilotl_asset_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        return if cfg!(target_arch = "aarch64") {
+            "EquilotlCli-arm64.exe"
+        } else {
+            "EquilotlCli.exe"
+        };
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return if cfg!(target_arch = "aarch64") {
+            "EquilotlCli-arm64"
+        } else {
+            "EquilotlCli-x64"
+        };
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        return if cfg!(target_arch = "aarch64") {
+            "EquilotlCli-linux-arm64"
+        } else {
+            "EquilotlCli-linux"
+        };
+    }
+    #[allow(unreachable_code)]
+    "EquilotlCli.exe"
+}
+
+fn fetch_text_limited(url: &str, limit: u64) -> Result<String, String> {
+    let agent = http_agent(Some(Duration::from_secs(30)), 15, 20, Some(20));
+    let mut response = agent
+        .get(url)
+        .header("User-Agent", HTTP_USER_AGENT)
+        .call()
+        .map_err(|e| format!("request failed: {e}"))?;
+    response
+        .body_mut()
+        .with_config()
+        .limit(limit)
+        .read_to_string()
+        .map_err(|e| format!("read failed: {e}"))
+}
+
+/// Pick the newest Equilotl release that ships the CLI file for this platform.
+fn parse_equilotl_release(list_json: &str, asset: &str) -> Result<EquilotlRelease, String> {
+    let list: Value = serde_json::from_str(list_json)
+        .map_err(|e| format!("Equilotl release list is not valid JSON: {e}"))?;
+    let releases = list
+        .as_array()
+        .ok_or_else(|| "Equilotl release list is not an array".to_string())?;
+    for release in releases {
+        if release.get("draft").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let tag = release
+            .get("tag_name")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let Some(assets) = release.get("assets").and_then(Value::as_array) else {
+            continue;
+        };
+        for item in assets {
+            if item.get("name").and_then(Value::as_str) != Some(asset) {
+                continue;
+            }
+            let url = item
+                .get("browser_download_url")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let size = item.get("size").and_then(Value::as_u64).unwrap_or(0);
+            if !url.starts_with(EQUILOTL_DOWNLOAD_PREFIX) {
+                return Err(format!("Equilotl asset URL is not from GitHub releases: {url}"));
+            }
+            if size == 0 {
+                continue;
+            }
+            return Ok(EquilotlRelease {
+                tag,
+                asset_name: asset.to_string(),
+                url,
+                size,
+            });
+        }
+    }
+    Err(format!("no Equilotl release has {asset}"))
+}
+
+fn legacy_resources_dir(install_root: &Path) -> Option<PathBuf> {
+    let rd = fs::read_dir(install_root).ok()?;
+    let mut best: Option<(Vec<u64>, PathBuf)> = None;
+    for entry in rd.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with("app-1.0.") {
+            continue;
+        }
+        let resources = entry.path().join("resources");
+        if !resources.is_dir() {
+            continue;
+        }
+        let key = parse_version_key(&name);
+        if best.as_ref().is_none_or(|(k, _)| key > *k) {
+            best = Some((key, resources));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// True when Equicord is already loaded into the selected client.
+pub fn equicord_installed(env: &Env, target: PluginTarget) -> bool {
+    match target {
+        PluginTarget::Phoenix => find_phoenix_exe(&env.install_root)
+            .ok()
+            .map(|exe| exe.with_file_name("version.dll").is_file())
+            .unwrap_or(false),
+        PluginTarget::Legacy => legacy_resources_dir(&env.install_root)
+            .map(|res| res.join("_app.asar").is_file())
+            .unwrap_or(false),
+    }
+}
+
+fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{1b}' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                while let Some(&c) = chars.peek() {
+                    chars.next();
+                    if ('@'..='~').contains(&c) {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+#[cfg(target_os = "windows")]
+fn run_equilotl(
+    env: &Env,
+    target: PluginTarget,
+    installer: &Path,
+) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let mut cmd = Command::new(installer);
+    cmd.arg("--install")
+        .stdin(Stdio::null())
+        .creation_flags(0x0800_0000);
+    match target {
+        PluginTarget::Legacy => {
+            cmd.arg("--location")
+                .arg(env.install_root.as_os_str());
+        }
+        PluginTarget::Phoenix => {
+            let name = env
+                .install_root
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("");
+            if !name.eq_ignore_ascii_case("Discord") {
+                return Err(
+                    "Equicord Phoenix patch needs the Discord folder under LOCALAPPDATA"
+                        .to_string(),
+                );
+            }
+            let parent = env
+                .install_root
+                .parent()
+                .ok_or_else(|| "cannot locate LOCALAPPDATA for Discord".to_string())?;
+            cmd.env("LOCALAPPDATA", parent);
+            cmd.args(["--branch", "stable"]);
+        }
+    }
+    let output = cmd
+        .output()
+        .map_err(|e| format!("cannot start Equilotl: {e}"))?;
+    let mut text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    text.push('\n');
+    text.push_str(&strip_ansi(&String::from_utf8_lossy(&output.stderr)));
+    if !output.status.success() {
+        let last = text
+            .lines()
+            .rev()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("installer failed");
+        return Err(format!("Equilotl failed: {last}"));
+    }
+    Ok(text)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_equilotl(
+    _env: &Env,
+    _target: PluginTarget,
+    _installer: &Path,
+) -> Result<String, String> {
+    Err("Equicord patch is available on Windows only in this build".to_string())
+}
+
+/// Download the official Equilotl CLI and patch only the selected client with
+/// Equicord: Phoenix uses Equicord-2 (devbuild), Legacy uses normal Equicord.
+pub fn install_equicord(
+    env: &Env,
+    target: PluginTarget,
+    progress: &mut dyn FnMut(f32, String),
+) -> Result<Vec<String>, String> {
+    progress(0.02, "Checking Equicord installer…".to_string());
+    match target {
+        PluginTarget::Phoenix => {
+            find_phoenix_exe(&env.install_root)?;
+        }
+        PluginTarget::Legacy => {
+            find_legacy_exe(&env.install_root)?;
+        }
+    }
+
+    let list = fetch_text_limited(EQUILOTL_RELEASES_API, 4 * 1024 * 1024)?;
+    let release = parse_equilotl_release(&list, equilotl_asset_name())?;
+
+    let dir = env.base_dir.join("equicord");
+    fs::create_dir_all(&dir)
+        .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let part = dir.join(format!("{}.part", release.asset_name));
+    let final_path = dir.join(&release.asset_name);
+    remove_file_if_present(&part);
+
+    progress(0.06, "Downloading Equicord installer…".to_string());
+    let mut last_emit = 0.0f32;
+    let receipt = download_to_file(&release.url, &part, release.size, &mut |frac| {
+        let p = 0.06 + frac * 0.44;
+        if (p - last_emit).abs() >= 0.01 || frac >= 1.0 {
+            last_emit = p;
+            progress(
+                p,
+                format!(
+                    "Downloading Equicord installer… {}%",
+                    (frac * 100.0).round() as u32
+                ),
+            );
+        }
+    })?;
+    if receipt.size != release.size {
+        remove_file_if_present(&part);
+        return Err(format!(
+            "installer size mismatch: got {} bytes, expected {}",
+            receipt.size, release.size
+        ));
+    }
+    remove_file_if_present(&final_path);
+    fs::rename(&part, &final_path)
+        .map_err(|e| format!("cannot finish installer download: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&final_path, fs::Permissions::from_mode(0o755));
+    }
+
+    progress(
+        0.55,
+        format!("Patching {} with Equicord…", target.display_name()),
+    );
+    let output_text = run_equilotl(env, target, &final_path)?;
+    progress(1.0, "Equicord ready".to_string());
+
+    let mut lines = vec![format!(
+        "Equicord patched {} (Equilotl {})",
+        target.display_name(),
+        release.tag
+    )];
+    if let Some(last) = strip_ansi(&output_text)
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|l| l.to_ascii_lowercase().contains("success"))
+    {
+        lines.push(last.to_string());
+    }
+    Ok(lines)
+}
+
+#[cfg(test)]
+mod equicord_tests {
+    use super::*;
+
+    const LIST: &str = r#"[
+      {"tag_name": "v9.0.0", "draft": false, "assets": []},
+      {"tag_name": "v2.4.4-pre2", "draft": false, "assets": [
+        {"name": "EquilotlCli.exe", "browser_download_url": "https://github.com/Equicord/Equilotl/releases/download/v2.4.4-pre2/EquilotlCli.exe", "size": 12000000}
+      ]},
+      {"tag_name": "v2.4.3", "draft": false, "assets": [
+        {"name": "EquilotlCli.exe", "browser_download_url": "https://github.com/Equicord/Equilotl/releases/download/v2.4.3/EquilotlCli.exe", "size": 11000000}
+      ]}
+    ]"#;
+
+    #[test]
+    fn picks_newest_release_with_the_cli_file() {
+        let rel = parse_equilotl_release(LIST, "EquilotlCli.exe").unwrap();
+        assert_eq!(rel.tag, "v2.4.4-pre2");
+        assert_eq!(rel.size, 12000000);
+        assert!(rel.url.starts_with("https://github.com/Equicord/Equilotl/releases/download/"));
+    }
+
+    #[test]
+    fn rejects_foreign_installer_host() {
+        let bad = r#"[{"tag_name": "x", "assets": [{"name": "EquilotlCli.exe", "browser_download_url": "https://evil.example/EquilotlCli.exe", "size": 10}]}]"#;
+        let err = parse_equilotl_release(bad, "EquilotlCli.exe").unwrap_err();
+        assert!(err.contains("not from GitHub releases"), "{err}");
+    }
+
+    #[test]
+    fn missing_cli_file_is_an_error() {
+        let err = parse_equilotl_release(LIST, "EquilotlCli-nope").unwrap_err();
+        assert!(err.contains("no Equilotl release has"), "{err}");
+    }
+
+    #[test]
+    fn strips_terminal_colors_from_installer_output() {
+        let plain = strip_ansi("\u{1b}[32mSuccess!\u{1b}[0m");
+        assert_eq!(plain, "Success!");
+    }
+
+    #[test]
+    fn installer_asset_name_is_the_cli_tool() {
+        assert!(equilotl_asset_name().starts_with("EquilotlCli"));
+    }
+}
+

@@ -149,6 +149,26 @@ jobs:
           sha256sum "Discord Phoenix Launcher-"* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Read changelog for this version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="$(printf '%s' "$RELEASE_VERSION" | tr -d '[:space:]')"
+          notes="release-notes.md"
+          awk -v ver="$version" '
+            /^## \[/ {
+              inside = (index($0, "## [" ver "]") == 1)
+              next
+            }
+            inside { print }
+          ' src/CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::No changelog entry for version $version in src/CHANGELOG.md"
+            exit 1
+          fi
+          cat "$notes"
+
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -164,4 +184,4 @@ jobs:
           gh release create "$tag" dist/* \
             --title "Discord Phoenix Launcher $tag" \
             --target "$GITHUB_SHA" \
-            --generate-notes
+            --notes-file release-notes.md

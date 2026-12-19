@@ -19,7 +19,7 @@ use gpui_kit::component::{Icon, IconName, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use backend::{Env, Gate, OpOutcome, Status, UpdateEvent};
+use backend::{Env, Gate, OpOutcome, PluginTarget, Status, UpdateEvent};
 
 #[cfg(target_os = "windows")]
 use windows_sys::core::BOOL;
@@ -216,6 +216,7 @@ impl LogTag {
 
 enum Cmd {
     Launch(Mode),
+    InstallEquicord(Mode),
 }
 
 enum Event {
@@ -535,6 +536,67 @@ fn handle_command(
             emit(ev_tx, Event::Status(fresh));
             emit(ev_tx, Event::Done);
         }
+        Cmd::InstallEquicord(mode) => {
+            let target = match mode {
+                Mode::Phoenix => PluginTarget::Phoenix,
+                Mode::Legacy => PluginTarget::Legacy,
+            };
+            emit(
+                ev_tx,
+                Event::Log(
+                    LogTag::Action,
+                    format!("Installing Equicord for {}…", target.display_name()),
+                ),
+            );
+            let mut progress = |fraction: f32, text: String| {
+                emit(
+                    ev_tx,
+                    Event::Progress {
+                        fraction: fraction.clamp(0.0, 1.0),
+                        text,
+                    },
+                );
+            };
+            match backend::install_equicord(env, target, &mut progress) {
+                Ok(lines) => {
+                    for line in lines {
+                        emit(ev_tx, Event::Log(LogTag::Ok, line));
+                    }
+                    emit(
+                        ev_tx,
+                        Event::Log(
+                            LogTag::Ok,
+                            format!(
+                                "Equicord installed for {} — start {} to load plugins",
+                                target.display_name(),
+                                target.display_name()
+                            ),
+                        ),
+                    );
+                }
+                Err(err) => {
+                    emit(
+                        ev_tx,
+                        Event::Log(
+                            LogTag::Err,
+                            format!("Equicord install failed: {err}"),
+                        ),
+                    );
+                    emit(
+                        ev_tx,
+                        Event::Notice {
+                            text: "Equicord install failed".to_owned(),
+                            level: NoticeLevel::Err,
+                        },
+                    );
+                }
+            }
+            let fresh = backend::load_status(env);
+            *prev = Running::snapshot(&fresh);
+            *status = fresh.clone();
+            emit(ev_tx, Event::Status(fresh));
+            emit(ev_tx, Event::Done);
+        }
     }
 }
 
@@ -734,6 +796,7 @@ struct SplashFrame {
 }
 
 struct PhoenixLauncherApp {
+    env: Env,
     status: Status,
     loaded: bool,
     loaded_at: Option<f64>,
@@ -751,6 +814,10 @@ struct PhoenixLauncherApp {
     launch_down: bool,
     discord_hovered: bool,
     discord_down: bool,
+    patch_hovered: bool,
+    patch_down: bool,
+    plugin_available: bool,
+    equicord_installed: bool,
     update_state: UpdateState,
     preferred_mode: Option<Mode>,
     switch_hover_half: Option<Mode>,
@@ -759,6 +826,7 @@ struct PhoenixLauncherApp {
     vis_tween: Tween,
     launch_hover_tween: Tween,
     discord_hover_tween: Tween,
+    patch_hover_tween: Tween,
     progress_tween: Tween,
     update_tween: Tween,
 }
@@ -788,8 +856,8 @@ impl PhoenixLauncherApp {
         let (ev_tx, ev_rx) = mpsc::channel::<Event>();
         let ui_ev_tx = ev_tx.clone();
         {
-            let env = env.clone();
-            std::thread::spawn(move || worker_loop(env, cmd_rx, ev_tx));
+            let worker_env = env.clone();
+            std::thread::spawn(move || worker_loop(worker_env, cmd_rx, ev_tx));
         }
         {
             // Check for a launcher update shortly after start, download it in
@@ -812,7 +880,8 @@ impl PhoenixLauncherApp {
             });
         }
 
-        let app = Self {
+        let mut app = Self {
+            env,
             status: placeholder_status(),
             loaded: false,
             loaded_at: None,
@@ -830,6 +899,10 @@ impl PhoenixLauncherApp {
             launch_down: false,
             discord_hovered: false,
             discord_down: false,
+            patch_hovered: false,
+            patch_down: false,
+            plugin_available: false,
+            equicord_installed: false,
             update_state: UpdateState::Idle,
             preferred_mode: None,
             switch_hover_half: None,
@@ -838,9 +911,11 @@ impl PhoenixLauncherApp {
             vis_tween: Tween::default(),
             launch_hover_tween: Tween::default(),
             discord_hover_tween: Tween::default(),
+            patch_hover_tween: Tween::default(),
             progress_tween: Tween::default(),
             update_tween: Tween::default(),
         };
+        app.refresh_plugins();
 
         let pump = cx.spawn(async move |this, cx| {
             loop {
@@ -889,6 +964,7 @@ impl PhoenixLauncherApp {
                                 self.loaded_at = Some(now);
                             }
                             self.loaded = true;
+                            self.refresh_plugins();
                             if first {
                                 if self.preferred_mode.is_none() {
                                     self.preferred_mode = initial_mode(&self.status);
@@ -910,6 +986,7 @@ impl PhoenixLauncherApp {
                             self.busy = false;
                             self.busy_text = None;
                             self.busy_progress = None;
+                            self.refresh_plugins();
                         }
                         Event::Notice { text, level } => {
                             self.notice = Some(Notice {
@@ -987,6 +1064,30 @@ impl PhoenixLauncherApp {
             .as_deref()
             .map(|err| err.to_ascii_lowercase().contains("no phoenix-"))
             .unwrap_or(false)
+    }
+
+    /// Re-check what the plugin patch button can do for the selected client.
+    fn refresh_plugins(&mut self) {
+        let (available, installed) = match self.selected_mode() {
+            Some(Mode::Phoenix) => (
+                backend::find_phoenix_exe(&self.env.install_root).is_ok(),
+                backend::equicord_installed(&self.env, PluginTarget::Phoenix),
+            ),
+            Some(Mode::Legacy) => (
+                backend::find_legacy_exe(&self.env.install_root).is_ok(),
+                backend::equicord_installed(&self.env, PluginTarget::Legacy),
+            ),
+            None => (false, false),
+        };
+        self.plugin_available = available;
+        self.equicord_installed = installed;
+    }
+
+    fn patch_enabled(&self) -> bool {
+        self.loaded
+            && !self.busy
+            && self.plugin_available
+            && self.selected_mode().is_some()
     }
 
     fn switch_enabled(&self) -> bool {
@@ -1166,6 +1267,13 @@ impl PhoenixLauncherApp {
         let discord_target = if self.discord_hovered { 1.0 } else { 0.0 };
         self.discord_hover_tween
             .retarget(discord_target, now, 0.14);
+        let patch_target = if self.patch_hovered && self.patch_enabled() {
+            1.0
+        } else {
+            0.0
+        };
+        self.patch_hover_tween
+            .retarget(patch_target, now, 0.12);
     }
 
     fn tick(&mut self, cx: &mut Context<Self>) -> Duration {
@@ -1192,6 +1300,16 @@ impl PhoenixLauncherApp {
             self.switch_hover_half = None;
             dirty = true;
         }
+        if !self.patch_enabled() {
+            if self.patch_hovered {
+                self.patch_hovered = false;
+                dirty = true;
+            }
+            if self.patch_down {
+                self.patch_down = false;
+                dirty = true;
+            }
+        }
 
         self.sync_tweens(now);
         let tweens = [
@@ -1199,6 +1317,7 @@ impl PhoenixLauncherApp {
             &mut self.vis_tween,
             &mut self.launch_hover_tween,
             &mut self.discord_hover_tween,
+            &mut self.patch_hover_tween,
             &mut self.progress_tween,
             &mut self.update_tween,
         ];
@@ -1247,6 +1366,26 @@ impl PhoenixLauncherApp {
             return;
         }
         self.preferred_mode = Some(target);
+        self.refresh_plugins();
+        self.sync_tweens(self.now());
+        cx.notify();
+    }
+
+    fn request_plugins(&mut self, cx: &mut Context<Self>) {
+        if !self.patch_enabled() {
+            return;
+        }
+        let Some(mode) = self.selected_mode() else {
+            return;
+        };
+        self.busy = true;
+        self.busy_text = Some(match mode {
+            Mode::Phoenix => "Preparing Equicord for Phoenix…".to_owned(),
+            Mode::Legacy => "Preparing Equicord for Legacy…".to_owned(),
+        });
+        self.busy_progress = Some(0.0);
+        self.progress_tween.snap(0.0);
+        let _ = self.cmd_tx.send(Cmd::InstallEquicord(mode));
         self.sync_tweens(self.now());
         cx.notify();
     }
@@ -1980,6 +2119,224 @@ impl PhoenixLauncherApp {
     }
 
     // -----------------------------------------------------------------------
+    // Plugin strip: one Equicord patch button for the selected client only
+    // -----------------------------------------------------------------------
+    fn render_plugins(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mode = self.selected_mode();
+        let enabled = self.patch_enabled();
+        let hover = self.patch_hover_tween.value;
+        let down = self.patch_down && enabled;
+        let installed = self.equicord_installed;
+        let available = self.plugin_available;
+
+        let shell = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                paint_panel_raised(window, bounds, 5.0, 0x111A24, 0x0A0F16);
+                paint_outline(
+                    window,
+                    bounds,
+                    5.0,
+                    ca(0x35C6DC, if enabled { 90 } else { 40 }),
+                );
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        let (subtitle, label) = match (mode, available, installed) {
+            (Some(Mode::Phoenix), false, _) => {
+                ("Phoenix is not installed yet.".to_owned(), "PATCH PHOENIX")
+            }
+            (Some(Mode::Phoenix), true, false) => (
+                "Equicord-2 for Discord Phoenix".to_owned(),
+                "PATCH PHOENIX",
+            ),
+            (Some(Mode::Phoenix), true, true) => (
+                "Installed · start Phoenix to load".to_owned(),
+                "REPATCH",
+            ),
+            (Some(Mode::Legacy), false, _) => {
+                ("Legacy Discord is not installed.".to_owned(), "PATCH LEGACY")
+            }
+            (Some(Mode::Legacy), true, false) => {
+                ("Equicord for Legacy Discord".to_owned(), "PATCH LEGACY")
+            }
+            (Some(Mode::Legacy), true, true) => (
+                "Installed · start Legacy to load".to_owned(),
+                "REPATCH",
+            ),
+            (None, _, _) => ("Select a Discord client first.".to_owned(), "PATCH"),
+        };
+        let subtitle_color = if enabled && !installed {
+            0xB9C6D4
+        } else {
+            0x8FA3B5
+        };
+        let subtitle_color = if installed && available { OK } else { subtitle_color };
+
+        let face_top = if !enabled {
+            c(0x1A222C)
+        } else if down {
+            c(0x2A7F90)
+        } else {
+            lerp_color(0x67D7E8, 0xA8F0FA, hover)
+        };
+        let face_bottom = if !enabled {
+            c(0x111820)
+        } else if down {
+            c(0x155361)
+        } else {
+            lerp_rgba(c(0x1F98AC), c(0x2FBFD6), hover)
+        };
+        let lip = if !enabled {
+            c(0x03050A)
+        } else {
+            lerp_color(0x0A414D, 0x0C5562, hover)
+        };
+        let glow = if !enabled {
+            0
+        } else {
+            ((26.0 + hover * 70.0) * if down { 0.0 } else { 1.0 }) as u8
+        };
+        let shift = if down { 1.4 } else { 0.0 };
+        let gloss = if enabled {
+            (30.0 + hover * 14.0) as u8
+        } else {
+            10
+        };
+
+        let button_face = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                paint_button_3d(
+                    window, bounds, 5.0, face_top, face_bottom, lip, shift, gloss, glow, 0x35C6DC,
+                );
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        let label_color = if enabled { 0x04161B } else { 0x63737F };
+        let mut button = div()
+            .id("equicord_patch")
+            .relative()
+            .w(px(118.))
+            .h(px(36.))
+            .flex_none()
+            .child(button_face)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(0.))
+                    .right(px(0.))
+                    .top(px(if down { 1.4 } else { 0.0 }))
+                    .h(px(33.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .font_family(platform::MONO_FONT)
+                            .text_size(px(10.5))
+                            .font_weight(FontWeight::BOLD)
+                            .line_height(relative(1.))
+                            .text_color(c(label_color))
+                            .child(label),
+                    ),
+            );
+
+        if enabled {
+            button = button
+                .cursor_pointer()
+                .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
+                    if this.patch_hovered != *hovered {
+                        this.patch_hovered = *hovered;
+                        this.sync_tweens(this.now());
+                        cx.notify();
+                    }
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseDownEvent, _window, cx| {
+                        if this.patch_enabled() {
+                            this.patch_down = true;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseUpEvent, _window, cx| {
+                        if this.patch_down {
+                            this.patch_down = false;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseUpEvent, _window, cx| {
+                        if this.patch_down {
+                            this.patch_down = false;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    this.request_plugins(cx);
+                }));
+        }
+
+        div()
+            .relative()
+            .w_full()
+            .h(px(56.))
+            .flex_none()
+            .rounded(px(5.))
+            .overflow_hidden()
+            .child(shell)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .pl(px(12.))
+                    .pr(px(10.))
+                    .pb(px(2.5))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .font_family(platform::MONO_FONT)
+                                    .text_size(px(10.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(c(if enabled { 0x46D3E8 } else { 0x4A7180 }))
+                                    .line_height(relative(1.))
+                                    .child("EQUICORD PLUGINS"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(11.5))
+                                    .text_color(c(subtitle_color))
+                                    .line_height(relative(1.15))
+                                    .whitespace_normal()
+                                    .child(subtitle),
+                            ),
+                    )
+                    .child(button),
+            )
+    }
+
+    // -----------------------------------------------------------------------
     // Activity card: plain terminal log panel
     // -----------------------------------------------------------------------
     fn render_activity(&self) -> impl IntoElement {
@@ -2382,6 +2739,7 @@ impl PhoenixLauncherApp {
             .child(self.render_header())
             .child(self.render_selector(cx))
             .child(self.render_command(now, cx))
+            .child(self.render_plugins(cx))
             .children(self.render_update_strip(cx))
             .child(self.render_activity())
             .child(self.render_footer(cx))

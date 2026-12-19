@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to Discord Phoenix Launcher are listed in this file.
+Each release uses only its own version section as the GitHub release description.
+
+## [1.0.1] - 2026-12-19
+
+### Added
+- Equicord plugins strip in the main window with one patch button for the selected client.
+  - Phoenix selected: `PATCH PHOENIX` installs Equicord-2 (the Equicord Phoenix loader) for Discord Phoenix.
+  - Legacy selected: `PATCH LEGACY` installs normal Equicord for Legacy Discord.
+  - The button shows the state of the selected client: `PATCH` for a clean client and `REPATCH` when Equicord is already installed.
+  - The button is disabled with a short message when the selected client is not installed or busy.
+- Activity log messages and notices for the Equicord install: progress text, installer download, patch result, and errors.
+
+### Changed
+- Release workflow is started by hand only (`workflow_dispatch`). It is no longer triggered by pushing to `main`, pushing a tag, or opening a pull request.
+- Release workflow asks for the version number only (for example `1.0.0`) and adds the `v` prefix for the tag. The version field has no default value and must be typed in.
+- GitHub release description is now taken from the matching version section of `src/CHANGELOG.md` instead of GitHub generated notes.
+- App version raised to `1.0.1`.
+
+### Fixed
+- Nothing in this release.
+
+### Removed
+- Automatic release triggers from the Release workflow.
+
+## [1.0.0] - 2026-12-19
+
+### Added
+- Self-update system: checks GitHub Releases, downloads the new launcher in the background, shows a progress bar in the window, and shows a `RESTART` button when the update is ready. The app does not restart by itself.
+- SHA-256 checksum check of the downloaded launcher update against `SHA256SUMS.txt`.
+- Safe update apply step: waits for the launcher to exit, backs up the old exe as `.old`, moves the new exe in, and restores the old exe if the move fails.
+- 3D game-menu style depth for the interface: raised mode cards, command bar, LAUNCH button, activity panel, update strip, RESTART button, and Instagram button, with shadows, glow, gradients, lips, and press shift.
+- Green update progress bar when the update reaches 100% and is ready to restart.
+- Release workflow that builds and publishes the Windows, Linux, and macOS files with `SHA256SUMS.txt`.
+
+### Changed
+- Rebranded the app as Discord Phoenix Launcher (developer GHOST) with new icon, window title, exe name, README, and LICENSE.
+- Classic cyberpunk theme in near-black slate with amber accent, flat panels, Segoe UI and Consolas fonts.
+- Activity log alignment and text sizes cleaned up: fixed time column, even gaps, and readable line height.
+- Launcher version set to `1.0.0`.
+
+### Fixed
+- Activity log rows no longer look misaligned between the time column, tag bar, and message text.
+- Update progress bar no longer stays amber at 100%; it turns green when the update is ready.
+
+### Removed
+- Original app name, branding, and repository traces.
+- Unwanted build and local files from git with `.gitignore` rules (`/update/`, `*.old`, `/.freebuff/`, and existing rules).
