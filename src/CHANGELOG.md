@@ -10,6 +10,7 @@ Each release uses only its own version section as the GitHub release description
 
 ### Changed
 - App version raised to `1.0.2`.
+- Release workflow finds the version in `Cargo.toml` automatically; the version input is removed.
 
 ### Fixed
 - Command bar status now follows the selected Discord client: switching between Legacy and Phoenix changes the status text (`Phoenix active`, `Legacy active`, or the matching not-installed message), and a running client is shown as running (`Phoenix running · PID …` or `Legacy running`).

@@ -2,14 +2,9 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version number only, for example 1.0.0 (the workflow adds the v)"
-        required: true
-        type: string
 
 concurrency:
-  group: release-v${{ inputs.version }}
+  group: release
   cancel-in-progress: false
 
 env:
@@ -124,6 +119,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Read version from Cargo.toml
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(awk -F'"' '/^version = /{print $2; exit}' Cargo.toml)"
+          if [ -z "$version" ]; then
+            echo "::error::Cannot read version from Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
@@ -150,11 +157,9 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Read changelog for this version
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="$(printf '%s' "$RELEASE_VERSION" | tr -d '[:space:]')"
+          version="${{ steps.version.outputs.version }}"
           notes="release-notes.md"
           awk -v ver="$version" '
             /^## \[/ {
@@ -172,14 +177,9 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="$(printf '%s' "$RELEASE_VERSION" | tr -d '[:space:]')"
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
-            echo "::error::Version must be numbers and dots only, for example 1.0.0"
-            exit 1
-          fi
+          version="${{ steps.version.outputs.version }}"
           tag="v$version"
           gh release create "$tag" dist/* \
             --title "Discord Phoenix Launcher $tag" \
