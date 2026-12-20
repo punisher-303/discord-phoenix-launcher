@@ -1176,18 +1176,8 @@ impl PhoenixLauncherApp {
                         tone: Tone::Warn,
                         pulse: false,
                     }
-                } else if let Some((pid, _, _)) = s.session.phoenix.first() {
-                    StatusLine {
-                        text: format!("Phoenix running · PID {pid}"),
-                        tone: Tone::Ok,
-                        pulse: true,
-                    }
                 } else {
-                    StatusLine {
-                        text: "Phoenix active".to_owned(),
-                        tone: Tone::Ok,
-                        pulse: false,
-                    }
+                    self.status_after_gate_checks(s)
                 }
             }
             Gate::Patched(_) => StatusLine {
@@ -1202,18 +1192,8 @@ impl PhoenixLauncherApp {
                         tone: Tone::Warn,
                         pulse: false,
                     }
-                } else if !s.session.legacy.is_empty() {
-                    StatusLine {
-                        text: "Legacy running".to_owned(),
-                        tone: Tone::Ok,
-                        pulse: true,
-                    }
                 } else {
-                    StatusLine {
-                        text: "Legacy active".to_owned(),
-                        tone: Tone::Info,
-                        pulse: false,
-                    }
+                    self.status_after_gate_checks(s)
                 }
             }
             Gate::Unknown => {
@@ -1227,6 +1207,73 @@ impl PhoenixLauncherApp {
                     tone: Tone::Warn,
                     pulse: false,
                 }
+            }
+        }
+    }
+
+    /// Status shown once the gate-level problems are ruled out. A running
+    /// client wins; otherwise the manually selected client is followed.
+    fn status_after_gate_checks(&self, s: &Status) -> StatusLine {
+        if let Some((pid, _, _)) = s.session.phoenix.first() {
+            return StatusLine {
+                text: format!("Phoenix running · PID {pid}"),
+                tone: Tone::Ok,
+                pulse: true,
+            };
+        }
+        if !s.session.legacy.is_empty() {
+            return StatusLine {
+                text: "Legacy running".to_owned(),
+                tone: Tone::Ok,
+                pulse: true,
+            };
+        }
+        if let Some(mode) = self.selected_mode() {
+            return self.mode_state_status(mode);
+        }
+        if matches!(s.gate, Gate::Patched(1) | Gate::Native) {
+            return StatusLine {
+                text: "Phoenix active".to_owned(),
+                tone: Tone::Ok,
+                pulse: false,
+            };
+        }
+        StatusLine {
+            text: "Legacy active".to_owned(),
+            tone: Tone::Info,
+            pulse: false,
+        }
+    }
+
+    /// Status for a manually selected client: missing client, or active.
+    fn mode_state_status(&self, mode: Mode) -> StatusLine {
+        let installed = match mode {
+            Mode::Phoenix => backend::find_phoenix_exe(&self.env.install_root).is_ok(),
+            Mode::Legacy => backend::find_legacy_exe(&self.env.install_root).is_ok(),
+        };
+        if !installed {
+            let text = if mode == Mode::Phoenix {
+                "Phoenix not installed — Launch to install".to_owned()
+            } else {
+                "Legacy not installed — Launch to install".to_owned()
+            };
+            return StatusLine {
+                text,
+                tone: Tone::Err,
+                pulse: false,
+            };
+        }
+        if mode == Mode::Phoenix {
+            StatusLine {
+                text: "Phoenix active".to_owned(),
+                tone: Tone::Ok,
+                pulse: false,
+            }
+        } else {
+            StatusLine {
+                text: "Legacy active".to_owned(),
+                tone: Tone::Info,
+                pulse: false,
             }
         }
     }

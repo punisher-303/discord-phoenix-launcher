@@ -20,7 +20,7 @@ Each release uses only its own version section as the GitHub release description
 - App version raised to `1.0.1`.
 
 ### Fixed
-- Nothing in this release.
+- Command bar status now follows the selected Discord client: switching between Legacy and Phoenix changes the status text (`Phoenix active`, `Legacy active`, or the matching not-installed message), and a running client is shown as running (`Phoenix running · PID …` or `Legacy running`).
 
 ### Removed
 - Automatic release triggers from the Release workflow.
