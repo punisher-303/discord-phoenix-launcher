@@ -1315,6 +1315,7 @@ name = "discord-phoenix-launcher"
 version = "1.0.2"
 dependencies = [
  "brotli",
+ "embed-resource",
  "gpui-kit",
  "libc",
  "serde_json",

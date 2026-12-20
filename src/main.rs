@@ -818,6 +818,7 @@ struct PhoenixLauncherApp {
     patch_down: bool,
     plugin_available: bool,
     equicord_installed: bool,
+    plugin_refresh_at: f64,
     update_state: UpdateState,
     preferred_mode: Option<Mode>,
     switch_hover_half: Option<Mode>,
@@ -903,6 +904,7 @@ impl PhoenixLauncherApp {
             patch_down: false,
             plugin_available: false,
             equicord_installed: false,
+            plugin_refresh_at: 0.0,
             update_state: UpdateState::Idle,
             preferred_mode: None,
             switch_hover_half: None,
@@ -1326,6 +1328,17 @@ impl PhoenixLauncherApp {
     fn tick(&mut self, cx: &mut Context<Self>) -> Duration {
         let now = self.now();
         let mut dirty = self.poll_events(now);
+
+        // Live-check the Equicord plugin state so a deleted or damaged plugin
+        // flips the UI from "installed" to "not installed" without a restart.
+        if now - self.plugin_refresh_at >= 2.0 {
+            let before = self.equicord_installed;
+            self.refresh_plugins();
+            self.plugin_refresh_at = now;
+            if self.equicord_installed != before {
+                dirty = true;
+            }
+        }
 
         if let Some(notice) = &self.notice {
             if now >= notice.until {

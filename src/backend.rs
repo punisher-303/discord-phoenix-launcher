@@ -4022,10 +4022,18 @@ pub fn equicord_installed(env: &Env, target: PluginTarget) -> bool {
     match target {
         PluginTarget::Phoenix => find_phoenix_exe(&env.install_root)
             .ok()
-            .map(|exe| exe.with_file_name("version.dll").is_file())
+            .map(|exe| {
+                let dll = exe.with_file_name("version.dll");
+                // A live check: the loader must exist and be non-empty. A deleted
+                // or zero-byte (damaged) file counts as "not installed".
+                dll.is_file() && dll.metadata().map(|m| m.len() > 0).unwrap_or(false)
+            })
             .unwrap_or(false),
         PluginTarget::Legacy => legacy_resources_dir(&env.install_root)
-            .map(|res| res.join("_app.asar").is_file())
+            .map(|res| {
+                let asar = res.join("_app.asar");
+                asar.is_file() && asar.metadata().map(|m| m.len() > 0).unwrap_or(false)
+            })
             .unwrap_or(false),
     }
 }

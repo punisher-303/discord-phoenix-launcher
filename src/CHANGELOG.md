@@ -6,7 +6,7 @@ Each release uses only its own version section as the GitHub release description
 ## [1.0.2] - 2026-12-20
 
 ### Added
-- Nothing in this release.
+- Windows executable embeds the app logo as its icon (task manager, taskbar, file explorer).
 
 ### Changed
 - App version raised to `1.0.2`.
@@ -14,6 +14,7 @@ Each release uses only its own version section as the GitHub release description
 
 ### Fixed
 - Command bar status now follows the selected Discord client: switching between Legacy and Phoenix changes the status text (`Phoenix active`, `Legacy active`, or the matching not-installed message), and a running client is shown as running (`Phoenix running · PID …` or `Legacy running`).
+- Equicord plugin status is now checked live (file present and non-empty) and refreshes every couple of seconds, so a deleted or damaged plugin flips the button from `REPATCH` to `PATCH`.
 
 ### Removed
 - Nothing in this release.
