@@ -3,6 +3,20 @@
 All notable changes to Discord Phoenix Launcher are listed in this file.
 Each release uses only its own version section as the GitHub release description.
 
+## [1.0.2] - 2026-12-20
+
+### Added
+- Nothing in this release.
+
+### Changed
+- App version raised to `1.0.2`.
+
+### Fixed
+- Command bar status now follows the selected Discord client: switching between Legacy and Phoenix changes the status text (`Phoenix active`, `Legacy active`, or the matching not-installed message), and a running client is shown as running (`Phoenix running · PID …` or `Legacy running`).
+
+### Removed
+- Nothing in this release.
+
 ## [1.0.1] - 2026-12-19
 
 ### Added
@@ -20,7 +34,7 @@ Each release uses only its own version section as the GitHub release description
 - App version raised to `1.0.1`.
 
 ### Fixed
-- Command bar status now follows the selected Discord client: switching between Legacy and Phoenix changes the status text (`Phoenix active`, `Legacy active`, or the matching not-installed message), and a running client is shown as running (`Phoenix running · PID …` or `Legacy running`).
+- Nothing in this release.
 
 ### Removed
 - Automatic release triggers from the Release workflow.
