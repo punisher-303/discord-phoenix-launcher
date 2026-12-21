@@ -1,72 +1,79 @@
+const REPO = "punisher-303/discord-phoenix-launcher";
+const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+
 // Interactive launcher preview
 const cardLegacy = document.getElementById("card-legacy");
 const cardPhoenix = document.getElementById("card-phoenix");
-const mockStatus = document.getElementById("mock-status");
-const mockEqStatus = document.getElementById("mock-eq-status");
-const mockLog = document.getElementById("mock-log");
+const statusText = document.getElementById("mock-status");
+const eqStatus = document.getElementById("mock-eq-status");
+const logList = document.getElementById("mock-log");
 const logCount = document.getElementById("log-count");
-const mockLaunch = document.getElementById("mock-launch");
-const mockRepatch = document.getElementById("mock-repatch");
+const launchBtn = document.getElementById("mock-launch");
+const repatchBtn = document.getElementById("mock-repatch");
 
-let selectedMode = "phoenix";
-let entries = 4;
+let mode = "phoenix";
+let entryCount = 4;
 
-function nowTime() {
-  const d = new Date();
-  return d.toTimeString().slice(0, 8);
-}
-
-function addLog(message) {
-  entries += 1;
+function appendLog(text) {
+  if (!logList || !logCount) return;
+  entryCount += 1;
   const row = document.createElement("div");
   row.className = "log-row";
-  row.innerHTML = `<time>${nowTime()}</time><span class="bar"></span><span>${message}</span>`;
-  mockLog.appendChild(row);
-  mockLog.scrollTop = mockLog.scrollHeight;
-  logCount.textContent = `${entries} ENTRIES`;
+
+  const time = document.createElement("time");
+  time.textContent = new Date().toTimeString().slice(0, 8);
+
+  const bar = document.createElement("span");
+  bar.className = "bar";
+
+  const msg = document.createElement("span");
+  msg.textContent = text;
+
+  row.append(time, bar, msg);
+  logList.appendChild(row);
+  logList.scrollTop = logList.scrollHeight;
+  logCount.textContent = `${entryCount} ENTRIES`;
 }
 
-function setMode(mode) {
-  selectedMode = mode;
-  cardLegacy.classList.toggle("active", mode === "legacy");
-  cardPhoenix.classList.toggle("active", mode === "phoenix");
-  if (mode === "phoenix") {
-    mockStatus.textContent = "Phoenix ready";
-    mockEqStatus.textContent = "Installed · start Phoenix to load";
-    addLog("Launcher set to Phoenix");
+function switchMode(next) {
+  mode = next;
+  cardLegacy?.classList.toggle("active", next === "legacy");
+  cardPhoenix?.classList.toggle("active", next === "phoenix");
+
+  if (next === "phoenix") {
+    if (statusText) statusText.textContent = "Phoenix ready";
+    if (eqStatus) eqStatus.textContent = "Installed · start Phoenix to load";
+    appendLog("Launcher set to Phoenix");
   } else {
-    mockStatus.textContent = "Legacy active";
-    mockEqStatus.textContent = "Ready · standard Equicord for Legacy";
-    addLog("Launcher set to Legacy");
+    if (statusText) statusText.textContent = "Legacy active";
+    if (eqStatus) eqStatus.textContent = "Ready · standard Equicord for Legacy";
+    appendLog("Launcher set to Legacy");
   }
 }
 
-cardLegacy?.addEventListener("click", () => setMode("legacy"));
-cardPhoenix?.addEventListener("click", () => setMode("phoenix"));
+cardLegacy?.addEventListener("click", () => switchMode("legacy"));
+cardPhoenix?.addEventListener("click", () => switchMode("phoenix"));
 
-mockLaunch?.addEventListener("click", () => {
-  const label = selectedMode === "phoenix" ? "Phoenix" : "Legacy";
-  mockStatus.textContent = `${label} running`;
-  addLog(`${label} launched`);
-  addLog(`${label} started`);
+launchBtn?.addEventListener("click", () => {
+  const name = mode === "phoenix" ? "Phoenix" : "Legacy";
+  if (statusText) statusText.textContent = `${name} running`;
+  appendLog(`${name} launched`);
+  appendLog(`${name} started`);
 });
 
-mockRepatch?.addEventListener("click", () => {
-  const target = selectedMode === "phoenix" ? "Equicord-2" : "Equicord";
-  mockEqStatus.textContent = `${target} patched · restart client to load`;
-  addLog(`${target} patched successfully`);
+repatchBtn?.addEventListener("click", () => {
+  const target = mode === "phoenix" ? "Equicord-2" : "Equicord";
+  if (eqStatus) eqStatus.textContent = `${target} patched · restart client to load`;
+  appendLog(`${target} patched successfully`);
 });
 
-// Live GitHub Releases API wiring + custom Download dropdown
-const REPO = "punisher-303/discord-phoenix-launcher";
-const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
-
+// Download dropdown
 const dropdown = document.getElementById("download-dropdown");
 const dropdownBtn = document.getElementById("primary-download-btn");
 const dropdownLabel = document.getElementById("primary-download-label");
 const dropdownVer = document.getElementById("dd-version");
 
-function setDropdownOpen(open) {
+function toggleDropdown(open) {
   if (!dropdown || !dropdownBtn) return;
   dropdown.classList.toggle("open", open);
   dropdownBtn.setAttribute("aria-expanded", String(open));
@@ -74,56 +81,53 @@ function setDropdownOpen(open) {
 
 dropdownBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
-  setDropdownOpen(!dropdown.classList.contains("open"));
+  toggleDropdown(!dropdown.classList.contains("open"));
 });
 
 document.addEventListener("click", (e) => {
   if (dropdown && !dropdown.contains(e.target)) {
-    setDropdownOpen(false);
+    toggleDropdown(false);
   }
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") setDropdownOpen(false);
+  if (e.key === "Escape") toggleDropdown(false);
 });
 
-function matchAsset(assets, patterns) {
-  return assets.find((a) => {
-    const name = a.name.toLowerCase();
-    return patterns.some((p) => name.includes(p));
-  });
-}
-
-async function hydrateReleases() {
+// Latest GitHub release links
+async function loadLatestRelease() {
   try {
-    const res = await fetch(API_URL, { headers: { Accept: "application/vnd.github+json" } });
+    const res = await fetch(RELEASE_API, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
     if (!res.ok) return;
-    const data = await res.json();
-    const latestTag = data.tag_name || "v1.0.3";
-    const assets = Array.isArray(data.assets) ? data.assets : [];
+
+    const release = await res.json();
+    const tag = release.tag_name || "v1.0.3";
+    const assets = Array.isArray(release.assets) ? release.assets : [];
 
     const pill = document.getElementById("release-pill");
-    if (pill) pill.textContent = `${latestTag} · Latest Release`;
-    if (dropdownLabel) dropdownLabel.textContent = `DOWNLOAD ${latestTag}`;
-    if (dropdownVer) dropdownVer.textContent = latestTag;
-
     const summary = document.getElementById("release-summary");
+    if (pill) pill.textContent = `${tag} · Latest Release`;
+    if (dropdownLabel) dropdownLabel.textContent = `DOWNLOAD ${tag}`;
+    if (dropdownVer) dropdownVer.textContent = tag;
     if (summary) {
-      summary.textContent = `Latest release ${latestTag} fetched directly from GitHub Releases. Make sure Discord desktop is installed first.`;
+      summary.textContent = `Latest release ${tag} from GitHub Releases. Make sure Discord desktop is installed first.`;
     }
 
-    const mapping = [
-      { ids: ["dl-win", "dd-win"], keys: ["windows-x64"] },
-      { ids: ["dl-mac-arm", "dd-mac-arm"], keys: ["macos-arm64"] },
-      { ids: ["dl-mac-x64", "dd-mac-x64"], keys: ["macos-x64"] },
-      { ids: ["dl-linux", "dd-linux"], keys: ["linux-x64"] },
-      { ids: ["dl-sums"], keys: ["sha256sums"] },
+    const targets = [
+      { ids: ["dl-win", "dd-win"], match: "windows-x64" },
+      { ids: ["dl-mac-arm", "dd-mac-arm"], match: "macos-arm64" },
+      { ids: ["dl-mac-x64", "dd-mac-x64"], match: "macos-x64" },
+      { ids: ["dl-linux", "dd-linux"], match: "linux-x64" },
+      { ids: ["dl-sums"], match: "sha256sums" },
     ];
 
-    for (const item of mapping) {
-      const asset = matchAsset(assets, item.keys);
+    for (const target of targets) {
+      const asset = assets.find((a) => a.name.toLowerCase().includes(target.match));
       if (!asset) continue;
-      for (const id of item.ids) {
+
+      for (const id of target.ids) {
         const el = document.getElementById(id);
         if (!el) continue;
         el.href = asset.browser_download_url;
@@ -132,46 +136,45 @@ async function hydrateReleases() {
       }
     }
   } catch {
-    // Graceful fallback to /releases/latest already set in HTML
+    // Fallback links in index.html still point to /releases/latest
   }
 }
 
-hydrateReleases();
+loadLatestRelease();
 
-// Magnetic blurred color light following mouse movement
-const cursorGlow = document.getElementById("cursor-glow");
-if (cursorGlow && window.matchMedia("(pointer: fine)").matches) {
-  let targetX = window.innerWidth / 2;
-  let targetY = window.innerHeight / 2;
-  let currentX = targetX;
-  let currentY = targetY;
-  let animating = false;
+// Trailing cursor glow (desktop pointers only)
+const glow = document.getElementById("cursor-glow");
+if (glow && window.matchMedia("(pointer: fine)").matches) {
+  let tx = window.innerWidth / 2;
+  let ty = window.innerHeight / 2;
+  let cx = tx;
+  let cy = ty;
+  let rafId = 0;
 
-  function renderGlow() {
-    const dx = targetX - currentX;
-    const dy = targetY - currentY;
-    currentX += dx * 0.11;
-    currentY += dy * 0.11;
-    cursorGlow.style.transform = `translate3d(${currentX - 280}px, ${currentY - 280}px, 0)`;
+  function step() {
+    cx += (tx - cx) * 0.12;
+    cy += (ty - cy) * 0.12;
+    glow.style.transform = `translate3d(${cx - 280}px, ${cy - 280}px, 0)`;
 
-    if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
-      requestAnimationFrame(renderGlow);
+    if (Math.abs(tx - cx) > 0.5 || Math.abs(ty - cy) > 0.5) {
+      rafId = requestAnimationFrame(step);
     } else {
-      animating = false;
+      rafId = 0;
     }
   }
 
-  window.addEventListener("mousemove", (e) => {
-    targetX = e.clientX;
-    targetY = e.clientY;
-    cursorGlow.classList.add("visible");
-    if (!animating) {
-      animating = true;
-      requestAnimationFrame(renderGlow);
-    }
-  });
+  window.addEventListener(
+    "mousemove",
+    (e) => {
+      tx = e.clientX;
+      ty = e.clientY;
+      glow.classList.add("visible");
+      if (!rafId) rafId = requestAnimationFrame(step);
+    },
+    { passive: true }
+  );
 
   document.addEventListener("mouseleave", () => {
-    cursorGlow.classList.remove("visible");
+    glow.classList.remove("visible");
   });
 }
