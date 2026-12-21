@@ -345,6 +345,9 @@ fn humanize_outcome_line(line: &str) -> Option<(LogTag, String)> {
     if line.starts_with("[+] startup check verified") {
         return Some((LogTag::Ok, "Patch verified".to_owned()));
     }
+    if line.starts_with("[+] repaired Equicord") {
+        return Some((LogTag::Ok, "Equicord loader repaired".to_owned()));
+    }
     if let Some(rest) = line.strip_prefix("[+] native client verified on ") {
         return Some((LogTag::Ok, format!("Client verified · {rest}")));
     }
@@ -870,13 +873,11 @@ impl PhoenixLauncherApp {
                     let _ = update_tx.send(Event::Update(ev));
                 };
                 if let Err(err) = backend::check_and_download_launcher_update(&emit_update) {
-                    if err.starts_with("update ") {
-                        let _ = update_tx.send(Event::Log(
-                            LogTag::Err,
-                            format!("Launcher update failed: {err}"),
-                        ));
-                        let _ = update_tx.send(Event::Update(UpdateEvent::Failed));
-                    }
+                    let _ = update_tx.send(Event::Log(
+                        LogTag::Err,
+                        format!("Launcher update failed: {err}"),
+                    ));
+                    let _ = update_tx.send(Event::Update(UpdateEvent::Failed));
                 }
             });
         }
@@ -1085,6 +1086,13 @@ impl PhoenixLauncherApp {
         self.equicord_installed = installed;
     }
 
+    fn mode_installed(&self, mode: Mode) -> bool {
+        match mode {
+            Mode::Phoenix => backend::find_phoenix_exe(&self.env.install_root).is_ok(),
+            Mode::Legacy => backend::find_legacy_exe(&self.env.install_root).is_ok(),
+        }
+    }
+
     fn patch_enabled(&self) -> bool {
         self.loaded
             && !self.busy
@@ -1093,7 +1101,11 @@ impl PhoenixLauncherApp {
     }
 
     fn switch_enabled(&self) -> bool {
-        !self.busy && self.loaded && (self.status.ok || self.phoenix_install_missing())
+        !self.busy
+            && self.loaded
+            && (self.status.ok
+                || self.phoenix_install_missing()
+                || self.mode_installed(Mode::Legacy))
     }
 
     /// The client Launch would prepare and start right now: whatever the
@@ -1105,8 +1117,12 @@ impl PhoenixLauncherApp {
         let mode = self.selected_mode()?;
         let s = &self.status;
         if !s.ok {
-            return (mode == Mode::Phoenix && self.phoenix_install_missing())
-                .then_some(Mode::Phoenix);
+            return match mode {
+                Mode::Phoenix => self.phoenix_install_missing().then_some(Mode::Phoenix),
+                Mode::Legacy => (self.mode_installed(Mode::Legacy)
+                    && s.session.legacy.is_empty())
+                    .then_some(Mode::Legacy),
+            };
         }
         let running = match mode {
             Mode::Phoenix => !s.session.phoenix.is_empty(),
@@ -1422,7 +1438,7 @@ impl PhoenixLauncherApp {
         if self.busy || self.selected_mode() == Some(target) {
             return;
         }
-        if !self.status.ok && target != Mode::Phoenix {
+        if target == Mode::Legacy && !self.mode_installed(Mode::Legacy) {
             return;
         }
         self.preferred_mode = Some(target);

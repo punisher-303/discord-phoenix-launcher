@@ -177,6 +177,8 @@ impl Section {
 pub struct PEInfo {
     pub image_base: u64,
     pub sections: Vec<Section>,
+    pub is_pe64: bool,
+    pub load_config_rva: u64,
 }
 
 impl PEInfo {
@@ -206,11 +208,34 @@ impl PEInfo {
         f.read_exact(&mut opt)
             .map_err(|_| format!("truncated optional header: {}", path.display()))?;
         let magic = u16::from_le_bytes([opt[0], opt[1]]);
-        let image_base = match magic {
-            0x20b => u64::from_le_bytes(opt[24..32].try_into().unwrap()),
-            0x10b => u32::from_le_bytes(opt[28..32].try_into().unwrap()) as u64,
+        let (image_base, is_pe64, num_rva_off, dir_off) = match magic {
+            0x20b => (
+                u64::from_le_bytes(opt[24..32].try_into().unwrap()),
+                true,
+                108usize,
+                112usize,
+            ),
+            0x10b => (
+                u32::from_le_bytes(opt[28..32].try_into().unwrap()) as u64,
+                false,
+                92usize,
+                96usize,
+            ),
             other => return Err(format!("unsupported optional-header magic {other:#x}")),
         };
+        let mut load_config_rva = 0u64;
+        if opt.len() >= num_rva_off + 4 {
+            let num_rva =
+                u32::from_le_bytes(opt[num_rva_off..num_rva_off + 4].try_into().unwrap()) as usize;
+            // IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG (10) holds DependentLoadFlags.
+            if num_rva > 10 && opt.len() >= dir_off + 11 * 8 {
+                load_config_rva = u32::from_le_bytes(
+                    opt[dir_off + 10 * 8..dir_off + 10 * 8 + 4]
+                        .try_into()
+                        .unwrap(),
+                ) as u64;
+            }
+        }
         let mut sections = Vec::with_capacity(num_sections);
         for _ in 0..num_sections {
             let mut sh = [0u8; 40];
@@ -231,6 +256,8 @@ impl PEInfo {
         Ok(Self {
             image_base,
             sections,
+            is_pe64,
+            load_config_rva,
         })
     }
 
@@ -775,9 +802,6 @@ pub fn patch_phoenix_with_progress(
             ));
         }
         Gate::Patched(1) => {
-            if !orig.is_file() {
-                return Err(format!("already patched but backup is missing: {}", orig.display()));
-            }
             progress(0.55, "Verifying patch…".to_string());
             lines.push("[=] startup check already returns 1; nothing to write".to_string());
         }
@@ -797,9 +821,6 @@ pub fn patch_phoenix_with_progress(
             progress(0.68, "Applying patch…".to_string());
         }
         Gate::Patched(_) => {
-            if !orig.is_file() {
-                return Err(format!("already patched but backup is missing: {}", orig.display()));
-            }
             progress(0.55, "Applying patch…".to_string());
         }
         Gate::Native => {
@@ -837,6 +858,7 @@ pub fn patch_phoenix_with_progress(
     }
     lines.push("[+] startup check verified: returns 1".to_string());
     lines.push(format!("[+] backup kept at: {}", orig.display()));
+    repair_phoenix_equicord_loader(&exe, lines);
     progress(
         0.70,
         if state.gate.is_ready() {
@@ -887,6 +909,16 @@ pub fn enable_launcher(env: &Env, lines: &mut Vec<String>) -> Result<(), String>
             .map_err(|e| format!("cannot write {}: {e}", settings.display()))?;
         lines.push("[+] launcher_settings.toml -> distribution = \"phoenix\"".to_string());
     }
+    if let Ok(exe) = find_phoenix_exe(&env.install_root) {
+        if let Some(version) = exe
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .and_then(|name| name.strip_prefix("phoenix-"))
+        {
+            update_install_state_file(env, "phoenix.toml", version, lines);
+        }
+    }
     Ok(())
 }
 
@@ -918,11 +950,37 @@ pub fn restore_launcher(env: &Env, lines: &mut Vec<String>) -> Result<(), String
             .map_err(|e| format!("cannot write {}: {e}", settings.display()))?;
         lines.push("[+] launcher_settings.toml -> distribution = \"app\"".to_string());
     }
+    // Drop a pending client handoff so the stock Discord launcher does not
+    // switch back to Phoenix on its next start.
+    let handoff = env.install_root.join("install-state").join("handoff.toml");
+    if handoff.is_file() {
+        fs::remove_file(&handoff)
+            .map_err(|e| format!("cannot remove stale handoff.toml: {e}"))?;
+        lines.push("[+] removed stale install-state/handoff.toml".to_string());
+    }
+    // Point install-state at the newest Legacy build so the stock Discord
+    // launcher starts it directly.
+    if let Ok(legacy) = find_legacy_exe(&env.install_root) {
+        if let Some(version) = legacy
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .and_then(|name| name.strip_prefix("app-"))
+        {
+            update_install_state_file(env, "app.toml", version, lines);
+        }
+    }
     Ok(())
 }
 
 pub fn restore_original(env: &Env, lines: &mut Vec<String>) -> Result<(), String> {
-    let exe = find_phoenix_exe(&env.install_root)?;
+    let exe = match find_phoenix_exe(&env.install_root) {
+        Ok(exe) => exe,
+        Err(_) => {
+            lines.push("[=] no Phoenix client found; nothing to restore".to_string());
+            return Ok(());
+        }
+    };
     if !platform::GATE_PATCH_SUPPORTED {
         platform::validate_client_file(&exe)?;
         lines.push("[=] client executable is already original; nothing to restore".to_string());
@@ -936,6 +994,45 @@ pub fn restore_original(env: &Env, lines: &mut Vec<String>) -> Result<(), String
     if session_running_exe(&exe) {
         return Err(close_phoenix_message());
     }
+    if matches!(state.gate, Gate::Patched(_)) {
+        // Undo only the startup-check patch. Replacing the whole file from a
+        // backup would also wipe other modifications, such as Equicord's
+        // load-config flag and its `version.dll` loader.
+        lines.push(format!(
+            "[*] restoring original startup check at VA {:#x}",
+            state.gate_va
+        ));
+        let write_result = (|| -> std::io::Result<()> {
+            let mut f = OpenOptions::new().read(true).write(true).open(&exe)?;
+            f.seek(SeekFrom::Start(state.gate_offset))?;
+            f.write_all(&ORIGINAL_PREFIX)?;
+            f.flush()?;
+            f.sync_all()?;
+            Ok(())
+        })();
+        if let Err(err) = write_result {
+            let locked = err.kind() == std::io::ErrorKind::PermissionDenied
+                || matches!(err.raw_os_error(), Some(5) | Some(32));
+            return Err(if locked {
+                format!(
+                    "cannot write {}: close Phoenix/Discord first, then retry",
+                    exe.display()
+                )
+            } else {
+                format!("cannot write {}: {err}", exe.display())
+            });
+        }
+        let after = read_patch_state(&exe)?;
+        if after.gate != Gate::Original {
+            return Err(format!(
+                "restore verification failed: startup check {}",
+                gate_description(after.gate)
+            ));
+        }
+        lines.push("[+] original Discord.exe restored".to_string());
+        return Ok(());
+    }
+    // Unknown gate bytes: fall back to the saved backup when available.
     let (orig, manifest_path) = backup_paths(env, &exe);
     if !orig.is_file() {
         return Err(format!("no backup found at {}", orig.display()));
@@ -1167,17 +1264,25 @@ fn prepare_legacy_for_launch(
 ) -> Result<PathBuf, String> {
     progress(0.05, "Checking Legacy files…".to_string());
     let legacy = find_legacy_exe(&env.install_root)?;
-    let phoenix = find_phoenix_exe(&env.install_root)?;
-    let state = read_patch_state(&phoenix)?;
-    if !matches!(state.gate, Gate::Original | Gate::Native) {
-        progress(0.25, "Restoring Legacy client…".to_string());
-        restore_original(env, lines)?;
-        progress(0.55, "Verifying Legacy client…".to_string());
-        if !matches!(read_patch_state(&phoenix)?.gate, Gate::Original | Gate::Native) {
-            return Err("restore verification failed: startup check is not original".to_string());
+    match find_phoenix_exe(&env.install_root) {
+        Ok(phoenix) => {
+            let state = read_patch_state(&phoenix)?;
+            if !matches!(state.gate, Gate::Original | Gate::Native) {
+                progress(0.25, "Restoring Legacy client…".to_string());
+                restore_original(env, lines)?;
+                progress(0.55, "Verifying Legacy client…".to_string());
+                if !matches!(read_patch_state(&phoenix)?.gate, Gate::Original | Gate::Native) {
+                    return Err(
+                        "restore verification failed: startup check is not original".to_string(),
+                    );
+                }
+            } else {
+                progress(0.35, "Legacy client already original".to_string());
+            }
         }
-    } else {
-        progress(0.35, "Legacy client already original".to_string());
+        Err(_) => {
+            progress(0.35, "Legacy client already original".to_string());
+        }
     }
     progress(0.70, "Updating launcher…".to_string());
     restore_launcher(env, lines)?;
@@ -1766,9 +1871,9 @@ fn upsert_toml_next(existing: &str, version: &str) -> String {
     text
 }
 
-fn update_install_state(env: &Env, version: &str, lines: &mut Vec<String>) {
+fn update_install_state_file(env: &Env, file_name: &str, version: &str, lines: &mut Vec<String>) {
     let state_dir = env.install_root.join("install-state");
-    let pointer = state_dir.join("phoenix.toml");
+    let pointer = state_dir.join(file_name);
     let current = fs::read_to_string(&pointer).unwrap_or_default();
     let desired = upsert_toml_next(&current, version);
     if desired.trim() == current.trim() {
@@ -1778,9 +1883,13 @@ fn update_install_state(env: &Env, version: &str, lines: &mut Vec<String>) {
         fs::create_dir_all(&state_dir).and_then(|_| fs::write(&pointer, desired.as_bytes()))
     {
         lines.push(format!(
-            "[=] note: could not update install-state/phoenix.toml ({err})"
+            "[=] note: could not update install-state/{file_name} ({err})"
         ));
     }
+}
+
+fn update_install_state(env: &Env, version: &str, lines: &mut Vec<String>) {
+    update_install_state_file(env, "phoenix.toml", version, lines);
 }
 
 /// Fetch the stable Phoenix manifest and, when the local `phoenix-*` install is
@@ -2413,6 +2522,29 @@ mod tests {
         );
         assert_eq!(events.first().unwrap().0, 0.05);
         assert_eq!(events.last().unwrap().0, 0.86);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn restore_original_keeps_non_gate_changes() {
+        let (root, env, exe) = setup();
+        // Simulate another patch in the client, such as Equicord's load-config flag.
+        let marker_off = 0x8C0usize;
+        assert_ne!(fs::read(&exe).unwrap()[marker_off], 0xA5);
+        {
+            let mut f = OpenOptions::new().write(true).open(&exe).unwrap();
+            f.seek(SeekFrom::Start(marker_off as u64)).unwrap();
+            f.write_all(&[0xA5]).unwrap();
+        }
+        let switched = switch_to_phoenix(&env);
+        assert!(switched.ok, "lines: {:?}", switched.lines);
+        let mut lines = Vec::new();
+        restore_original(&env, &mut lines).unwrap();
+        assert_eq!(read_patch_state(&exe).unwrap().gate, Gate::Original);
+        assert_eq!(fs::read(&exe).unwrap()[marker_off], 0xA5);
+        let (orig, _) = backup_paths(&env, &exe);
+        assert!(orig.is_file());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -3590,6 +3722,19 @@ fn is_launcher_release_url(url: &str, repo: &str) -> bool {
     url.starts_with(&prefix) || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost")
 }
 
+/// GitHub release asset names cannot contain spaces, so GitHub stores them
+/// with dots instead (`Discord.Phoenix.Launcher-windows-x64.exe`). Compare
+/// names with dots read as spaces so the published file still matches.
+fn asset_name_matches(api_name: &str, expected: &str) -> bool {
+    let normalize = |name: &str| {
+        name.replace('.', " ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    api_name == expected || normalize(api_name) == normalize(expected)
+}
+
 fn parse_launcher_release(
     json: &str,
     asset_name: &str,
@@ -3622,13 +3767,13 @@ fn parse_launcher_release(
         let Some(url) = asset.get("browser_download_url").and_then(Value::as_str) else {
             continue;
         };
-        if name == asset_name {
+        if asset_name_matches(name, asset_name) {
             if !is_launcher_release_url(url, repo) {
                 return Err(format!("launcher asset URL is not from GitHub releases: {url}"));
             }
             asset_url = Some(url.to_string());
             asset_size = asset.get("size").and_then(Value::as_u64).unwrap_or(0);
-        } else if name == "SHA256SUMS.txt" {
+        } else if name == "SHA256SUMS.txt" || asset_name_matches(name, "SHA256SUMS.txt") {
             if !is_launcher_release_url(url, repo) {
                 return Err(format!("checksum URL is not from GitHub releases: {url}"));
             }
@@ -3814,6 +3959,30 @@ mod update_tests {
         assert_eq!(release.asset_size, 12345);
         assert!(release.asset_url.starts_with("https://github.com/"));
         assert!(release.sums_url.ends_with("SHA256SUMS.txt"));
+    }
+
+    #[test]
+    fn parses_release_with_github_dotted_asset_names() {
+        let json = r#"{
+          "tag_name": "v1.0.2",
+          "assets": [
+            {"name": "Discord.Phoenix.Launcher-windows-x64.exe",
+             "browser_download_url": "https://github.com/punisher-303/discord-phoenix-launcher/releases/download/v1.0.2/Discord.Phoenix.Launcher-windows-x64.exe",
+             "size": 8663040},
+            {"name": "SHA256SUMS.txt",
+             "browser_download_url": "https://github.com/punisher-303/discord-phoenix-launcher/releases/download/v1.0.2/SHA256SUMS.txt",
+             "size": 412}
+          ]
+        }"#;
+        let release = parse_launcher_release(
+            json,
+            "Discord Phoenix Launcher-windows-x64.exe",
+            "punisher-303/discord-phoenix-launcher",
+        )
+        .unwrap();
+        assert_eq!(release.version, "1.0.2");
+        assert_eq!(release.asset_size, 8663040);
+        assert!(release.asset_url.ends_with("Discord.Phoenix.Launcher-windows-x64.exe"));
     }
 
     #[test]
@@ -4017,6 +4186,65 @@ fn legacy_resources_dir(install_root: &Path) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
+const LOAD_LIBRARY_SEARCH_APPLICATION_DIR_FLAG: u16 = 0x0200;
+
+/// Read the word at `DependentLoadFlags` in the PE load config. Windows loads
+/// `version.dll` (Equicord) from the app folder only when this bit is set.
+fn phoenix_load_flags(exe: &Path) -> Result<(u64, u16), String> {
+    let pe = PEInfo::from_file(exe)?;
+    if !pe.is_pe64 || pe.load_config_rva == 0 {
+        return Err("Phoenix client has no 64-bit load config".to_string());
+    }
+    let config = pe.rva_to_offset(pe.load_config_rva)?;
+    let word = config + 0x4E;
+    let mut f = File::open(exe).map_err(|e| format!("cannot open {}: {e}", exe.display()))?;
+    f.seek(SeekFrom::Start(word))
+        .map_err(|e| format!("cannot seek {}: {e}", exe.display()))?;
+    let mut buf = [0u8; 2];
+    f.read_exact(&mut buf)
+        .map_err(|_| format!("load config is truncated in {}", exe.display()))?;
+    Ok((word, u16::from_le_bytes(buf)))
+}
+
+/// True when the Phoenix client is set to load `version.dll` from its folder.
+pub fn phoenix_equicord_loader_ready(exe: &Path) -> bool {
+    phoenix_load_flags(exe)
+        .map(|(_, value)| value & LOAD_LIBRARY_SEARCH_APPLICATION_DIR_FLAG != 0)
+        .unwrap_or(false)
+}
+
+/// Restore the load-config flag Equicord uses for Phoenix when `version.dll`
+/// is still present but the flag was cleared (for example after a client
+/// restore). This keeps Equicord working across mode switches and restarts.
+fn repair_phoenix_equicord_loader(exe: &Path, lines: &mut Vec<String>) {
+    let dll = exe.with_file_name("version.dll");
+    let dll_ok = dll.is_file() && dll.metadata().map(|m| m.len() > 0).unwrap_or(false);
+    if !dll_ok {
+        return;
+    }
+    let Ok((word, value)) = phoenix_load_flags(exe) else {
+        return;
+    };
+    if value & LOAD_LIBRARY_SEARCH_APPLICATION_DIR_FLAG != 0 {
+        return;
+    }
+    let wanted = value | LOAD_LIBRARY_SEARCH_APPLICATION_DIR_FLAG;
+    let write = (|| -> std::io::Result<()> {
+        let mut f = OpenOptions::new().read(true).write(true).open(exe)?;
+        f.seek(SeekFrom::Start(word))?;
+        f.write_all(&wanted.to_le_bytes())?;
+        f.flush()?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    match write {
+        Ok(()) => lines.push("[+] repaired Equicord Phoenix loader flag".to_string()),
+        Err(err) => lines.push(format!(
+            "[=] note: could not repair Equicord Phoenix loader flag ({err})"
+        )),
+    }
+}
+
 /// True when Equicord is already loaded into the selected client.
 pub fn equicord_installed(env: &Env, target: PluginTarget) -> bool {
     match target {
@@ -4024,9 +4252,11 @@ pub fn equicord_installed(env: &Env, target: PluginTarget) -> bool {
             .ok()
             .map(|exe| {
                 let dll = exe.with_file_name("version.dll");
-                // A live check: the loader must exist and be non-empty. A deleted
-                // or zero-byte (damaged) file counts as "not installed".
-                dll.is_file() && dll.metadata().map(|m| m.len() > 0).unwrap_or(false)
+                // A live check: the loader must exist and be non-empty, and the
+                // client must still load it from its own folder. A deleted,
+                // zero-byte or disconnected loader counts as "not installed".
+                let dll_ok = dll.is_file() && dll.metadata().map(|m| m.len() > 0).unwrap_or(false);
+                dll_ok && phoenix_equicord_loader_ready(&exe)
             })
             .unwrap_or(false),
         PluginTarget::Legacy => legacy_resources_dir(&env.install_root)
@@ -4250,4 +4480,3 @@ mod equicord_tests {
         assert!(equilotl_asset_name().starts_with("EquilotlCli"));
     }
 }
-
