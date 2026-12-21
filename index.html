@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord Phoenix Launcher // GHOST</title>
+  <meta name="description" content="Switch between Legacy Discord and Discord Phoenix in one click. No Nitro required. Built-in Equicord patching, safe rollbacks, and SHA-256 verified self-updates." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Crect width='100' height='110' rx='22' fill='%230D1219'/%3E%3Cpath d='M50 16C31.2 16 16 31.2 16 50v36c0 3.5 4.2 5.2 6.7 2.8l7.3-7.2 7.5 7.4c2.4 2.4 6.2 2.4 8.6 0l3.9-3.9 3.9 3.9c2.4 2.4 6.2 2.4 8.6 0l7.5-7.4 7.3 7.2c2.5 2.4 6.7.7 6.7-2.8V50c0-18.8-15.2-34-34-34z' fill='%23FFA13D'/%3E%3Ccircle cx='35' cy='48' r='6.5' fill='%230D1219'/%3E%3Ccircle cx='65' cy='48' r='6.5' fill='%230D1219'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <svg class="ghost-mark" viewBox="0 0 100 110" width="24" height="24" aria-hidden="true">
+          <path d="M50 12C29.6 12 13 28.6 13 49v40c0 4 4.8 6 7.7 3.2l8.5-8.2 8.8 8.4c2.8 2.7 7.2 2.7 10 0l2-1.9 2 1.9c2.8 2.7 7.2 2.7 10 0l8.8-8.4 8.5 8.2c2.9 2.8 7.7.8 7.7-3.2V49c0-20.4-16.6-37-37-37z" fill="#FFA13D"/>
+          <circle cx="35" cy="46" r="7" fill="#07090D"/>
+          <circle cx="65" cy="46" r="7" fill="#07090D"/>
+        </svg>
+        <span class="brand-title">DISCORD PHOENIX LAUNCHER</span>
+        <span class="brand-sep">//</span>
+        <span class="brand-author">GHOST</span>
+      </a>
+
+      <nav class="nav">
+        <a href="#features">Features</a>
+        <a href="#preview">Preview</a>
+        <a href="#downloads">Downloads</a>
+        <a href="https://github.com/punisher-303/discord-phoenix-launcher" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="hero-copy">
+        <div class="status-pill">
+          <span class="dot ok"></span>
+          <span id="release-pill">v1.0.3 · Latest Release</span>
+        </div>
+
+        <h1>Discord Phoenix,<br /><span class="accent">one click away.</span></h1>
+        <p class="lead">
+          A lightweight Rust desktop launcher for Windows, macOS, and Linux that lets you switch between
+          <strong>Legacy Discord</strong> and <strong>Discord Phoenix</strong> instantly — no Nitro required.
+          Includes built-in Equicord patching, safe rollbacks, and SHA-256 verified self-updates.
+        </p>
+
+        <div class="hero-actions">
+          <a id="primary-download" class="btn btn-amber" href="#downloads">
+            <span class="play-tri">▶</span> DOWNLOAD
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">
+            View Releases
+          </a>
+        </div>
+
+        <div class="hero-meta">
+          <span>MIT License</span>
+          <span class="sep">·</span>
+          <span>Rust 2024</span>
+          <span class="sep">·</span>
+          <span>No installer</span>
+          <span class="sep">·</span>
+          <span>No telemetry</span>
+        </div>
+      </div>
+
+      <!-- Interactive App Mockup -->
+      <div class="launcher-shell" id="preview">
+        <div class="window-chrome">
+          <div class="chrome-left">
+            <svg viewBox="0 0 100 110" width="14" height="14" aria-hidden="true">
+              <path d="M50 12C29.6 12 13 28.6 13 49v40c0 4 4.8 6 7.7 3.2l8.5-8.2 8.8 8.4c2.8 2.7 7.2 2.7 10 0l2-1.9 2 1.9c2.8 2.7 7.2 2.7 10 0l8.8-8.4 8.5 8.2c2.9 2.8 7.7.8 7.7-3.2V49c0-20.4-16.6-37-37-37z" fill="#FFA13D"/>
+              <circle cx="35" cy="46" r="7" fill="#07090D"/>
+              <circle cx="65" cy="46" r="7" fill="#07090D"/>
+            </svg>
+            <span>DISCORD PHOENIX LAUNCHER <span class="brand-sep">//</span> <span class="accent">GHOST</span></span>
+          </div>
+          <div class="chrome-dots" aria-hidden="true">
+            <span>—</span><span>×</span>
+          </div>
+        </div>
+
+        <div class="launcher-body">
+          <div class="app-header">
+            <div class="app-icon-box">
+              <svg viewBox="0 0 100 110" width="32" height="32" aria-hidden="true">
+                <path d="M50 12C29.6 12 13 28.6 13 49v40c0 4 4.8 6 7.7 3.2l8.5-8.2 8.8 8.4c2.8 2.7 7.2 2.7 10 0l2-1.9 2 1.9c2.8 2.7 7.2 2.7 10 0l8.8-8.4 8.5 8.2c2.9 2.8 7.7.8 7.7-3.2V49c0-20.4-16.6-37-37-37z" fill="#FFA13D"/>
+                <circle cx="35" cy="46" r="7" fill="#0D1219"/>
+                <circle cx="65" cy="46" r="7" fill="#0D1219"/>
+              </svg>
+            </div>
+            <div>
+              <div class="app-name">Discord Phoenix Launcher</div>
+              <div class="app-sub"><span class="accent">GHOST</span> <span class="dim">/</span> <span id="mock-build">phoenix-2.0.101989</span></div>
+            </div>
+          </div>
+
+          <div class="mode-grid">
+            <button type="button" class="mode-card" data-mode="legacy" id="card-legacy">
+              <span class="radio"></span>
+              <span class="mode-text">
+                <strong>Legacy</strong>
+                <small>Standard client</small>
+              </span>
+            </button>
+
+            <button type="button" class="mode-card active" data-mode="phoenix" id="card-phoenix">
+              <span class="radio"></span>
+              <span class="mode-text">
+                <strong>Phoenix</strong>
+                <small>Patched client</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="command-bar">
+            <div class="status-group">
+              <span class="dot ok"></span>
+              <span id="mock-status">Phoenix ready</span>
+            </div>
+            <button type="button" class="btn btn-amber btn-sm" id="mock-launch">▶ LAUNCH</button>
+          </div>
+
+          <div class="equicord-strip">
+            <div class="equicord-info">
+              <div class="strip-label">EQUICORD PLUGINS</div>
+              <div class="strip-status ok-text" id="mock-eq-status">Installed · start Phoenix to load</div>
+            </div>
+            <button type="button" class="btn btn-cyan btn-sm" id="mock-repatch">REPATCH</button>
+          </div>
+
+          <div class="log-panel">
+            <div class="log-header">
+              <span>ACTIVITY LOG</span>
+              <span id="log-count">4 ENTRIES</span>
+            </div>
+            <div class="log-list" id="mock-log">
+              <div class="log-row"><time>17:04:40</time><span class="bar"></span><span>Legacy client restored</span></div>
+              <div class="log-row"><time>17:04:40</time><span class="bar"></span><span>Launcher set to Legacy</span></div>
+              <div class="log-row"><time>17:04:40</time><span class="bar"></span><span>Legacy launched</span></div>
+              <div class="log-row"><time>17:04:41</time><span class="bar"></span><span>Legacy started</span></div>
+            </div>
+          </div>
+
+          <div class="app-footer">
+            <span><span class="accent">GHOST</span> · github.com/punisher-303</span>
+            <span class="badge-mini">Interactive Preview</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Screenshot -->
+    <section class="section container">
+      <div class="section-head">
+        <span class="eyebrow">REAL CAPTURE</span>
+        <h2>Built like a control deck.</h2>
+        <p>Raised 3D mode cards, live client status, Equicord strip, and a crisp monospace activity log in one compact window.</p>
+      </div>
+      <div class="screenshot-frame">
+        <img src="assets/screenshot.png" alt="Discord Phoenix Launcher real desktop screenshot" />
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section container" id="features">
+      <div class="section-head">
+        <span class="eyebrow">CAPABILITIES</span>
+        <h2>Everything you need. Nothing you don't.</h2>
+      </div>
+      <div class="feature-grid">
+        <article class="panel-card">
+          <div class="feat-tag accent">01 // SWITCH</div>
+          <h3>Dual-Mode Launcher</h3>
+          <p>Toggle between Legacy and Phoenix anytime. On Windows, only the minimal startup-check bytes are patched and cleanly reverted.</p>
+        </article>
+        <article class="panel-card">
+          <div class="feat-tag cyan">02 // PLUGINS</div>
+          <h3>Equicord Integration</h3>
+          <p>One button for the active client: installs <strong>Equicord-2</strong> for Phoenix or standard <strong>Equicord</strong> for Legacy, with live status checks.</p>
+        </article>
+        <article class="panel-card">
+          <div class="feat-tag ok-text">03 // SAFETY</div>
+          <h3>Backup &amp; Rollback</h3>
+          <p>Backs up your client before changes, clears stale <code>handoff.toml</code> state, and stops safely on unrecognized builds.</p>
+        </article>
+        <article class="panel-card">
+          <div class="feat-tag warn-text">04 // UPDATES</div>
+          <h3>Verified Self-Updater</h3>
+          <p>Checks GitHub Releases in the background, verifies downloads against <code>SHA256SUMS.txt</code>, and waits for your click to restart.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Downloads -->
+    <section class="section container" id="downloads">
+      <div class="section-head">
+        <span class="eyebrow">DOWNLOADS</span>
+        <h2>Pick your platform.</h2>
+        <p id="release-summary">Latest build from GitHub Releases. Make sure the standard Discord desktop app is installed first.</p>
+      </div>
+
+      <div class="download-grid">
+        <a class="dl-card" id="dl-win" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">
+          <div class="dl-os">Windows 10/11 (x64)</div>
+          <div class="dl-file">Discord Phoenix Launcher-windows-x64.exe</div>
+          <span class="dl-cta">Download →</span>
+        </a>
+
+        <a class="dl-card" id="dl-mac-arm" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">
+          <div class="dl-os">macOS (Apple Silicon)</div>
+          <div class="dl-file">Discord Phoenix Launcher-macos-arm64</div>
+          <span class="dl-cta">Download →</span>
+        </a>
+
+        <a class="dl-card" id="dl-mac-x64" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">
+          <div class="dl-os">macOS (Intel)</div>
+          <div class="dl-file">Discord Phoenix Launcher-macos-x64</div>
+          <span class="dl-cta">Download →</span>
+        </a>
+
+        <a class="dl-card" id="dl-linux" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">
+          <div class="dl-os">Linux (x64)</div>
+          <div class="dl-file">Discord Phoenix Launcher-linux-x64</div>
+          <span class="dl-cta">Download →</span>
+        </a>
+      </div>
+
+      <div class="checksum-row">
+        <span>Verify integrity:</span>
+        <a id="dl-sums" href="https://github.com/punisher-303/discord-phoenix-launcher/releases/latest" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><span class="accent">GHOST</span> · <a href="https://github.com/punisher-303" target="_blank" rel="noopener">github.com/punisher-303</a></div>
+      <div class="dim">MIT © 2026 GHOST · Not affiliated with Discord Inc.</div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
