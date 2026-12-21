@@ -166,6 +166,71 @@ async function loadRepoStats() {
 
 loadRepoStats();
 
+// Live GitHub contributors
+const ROLE_MAP = {
+  "punisher-303": { display: "GHOST", role: "Developer" },
+};
+
+async function loadContributors() {
+  const grid = document.getElementById("contrib-grid");
+  if (!grid) return;
+
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/contributors?per_page=12`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return;
+
+    const users = await res.json();
+    if (!Array.isArray(users) || users.length === 0) return;
+
+    grid.textContent = "";
+    for (const user of users) {
+      if (!user || !user.login) continue;
+      const login = user.login;
+      const meta = ROLE_MAP[login.toLowerCase()] || { display: login, role: "Contributor" };
+
+      const card = document.createElement("a");
+      card.className = "contrib-card";
+      card.href = user.html_url || `https://github.com/${login}`;
+      card.target = "_blank";
+      card.rel = "noopener";
+
+      const img = document.createElement("img");
+      img.className = "contrib-avatar";
+      img.src = user.avatar_url || `https://github.com/${login}.png?size=120`;
+      img.alt = `${meta.display} avatar`;
+      img.loading = "lazy";
+
+      const info = document.createElement("div");
+      info.className = "contrib-info";
+
+      const name = document.createElement("div");
+      name.className = "contrib-name";
+      name.textContent = meta.display;
+
+      if (meta.display.toLowerCase() !== login.toLowerCase()) {
+        const handle = document.createElement("span");
+        handle.className = "dim";
+        handle.textContent = `@${login}`;
+        name.appendChild(handle);
+      }
+
+      const role = document.createElement("div");
+      role.className = "contrib-role";
+      role.textContent = meta.role;
+
+      info.append(name, role);
+      card.append(img, info);
+      grid.appendChild(card);
+    }
+  } catch {
+    // Keep default GHOST card if the API is unreachable
+  }
+}
+
+loadContributors();
+
 // Trailing cursor glow (desktop pointers only)
 const glow = document.getElementById("cursor-glow");
 if (glow && window.matchMedia("(pointer: fine)").matches) {
