@@ -3,6 +3,25 @@
 All notable changes to Discord Phoenix Launcher are listed in this file.
 Each release uses only its own version section as the GitHub release description.
 
+## [1.0.3] - 2026-12-21
+
+### Added
+- Nothing in this release.
+
+### Changed
+- App version raised to `1.0.3`.
+
+### Fixed
+- Legacy mode can be selected and launched again after Phoenix mode: restoring the original startup check only reverts the patch bytes and no longer replaces the whole `Discord.exe`, and Legacy no longer needs a Phoenix install to launch.
+- Switching to Legacy now clears a stale `install-state/handoff.toml` and points `install-state/app.toml` at the Legacy build; switching to Phoenix points `install-state/phoenix.toml` at the Phoenix build.
+- Equicord for Phoenix now stays installed across Legacy switches and Phoenix restarts: the load-config flag is repaired on Phoenix launch if `version.dll` is present, and the plugin button shows `PATCH` when Equicord cannot load.
+- Launcher GitHub update check now finds release files whose names use dots instead of spaces (`Discord.Phoenix.Launcher-windows-x64.exe`).
+- Launcher update errors are shown in the activity log, and a current build logs `Launcher is up to date (vX)`.
+- Windows update restart script uses full system paths for `tasklist` and `find`.
+
+### Removed
+- Nothing in this release.
+
 ## [1.0.2] - 2026-12-20
 
 ### Added

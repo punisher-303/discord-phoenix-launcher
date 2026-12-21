@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "discord-phoenix-launcher"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "brotli",
  "embed-resource",
