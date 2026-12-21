@@ -121,3 +121,41 @@ async function hydrateReleases() {
 }
 
 hydrateReleases();
+
+// Magnetic blurred color light following mouse movement
+const cursorGlow = document.getElementById("cursor-glow");
+if (cursorGlow && window.matchMedia("(pointer: fine)").matches) {
+  let targetX = window.innerWidth / 2;
+  let targetY = window.innerHeight / 2;
+  let currentX = targetX;
+  let currentY = targetY;
+  let animating = false;
+
+  function renderGlow() {
+    const dx = targetX - currentX;
+    const dy = targetY - currentY;
+    currentX += dx * 0.11;
+    currentY += dy * 0.11;
+    cursorGlow.style.transform = `translate3d(${currentX - 260}px, ${currentY - 260}px, 0)`;
+
+    if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
+      requestAnimationFrame(renderGlow);
+    } else {
+      animating = false;
+    }
+  }
+
+  window.addEventListener("mousemove", (e) => {
+    targetX = e.clientX;
+    targetY = e.clientY;
+    cursorGlow.classList.add("visible");
+    if (!animating) {
+      animating = true;
+      requestAnimationFrame(renderGlow);
+    }
+  });
+
+  document.addEventListener("mouseleave", () => {
+    cursorGlow.classList.remove("visible");
+  });
+}

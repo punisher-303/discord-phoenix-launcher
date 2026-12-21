@@ -59,6 +59,32 @@ body {
   z-index: -1;
 }
 
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 161, 61, 0.20) 0%,
+    rgba(56, 189, 248, 0.10) 42%,
+    transparent 72%
+  );
+  filter: blur(55px);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  transition: opacity 0.35s ease;
+  will-change: transform, opacity;
+}
+
+.cursor-glow.visible {
+  opacity: 1;
+}
+
 .container {
   width: min(1120px, 92%);
   margin: 0 auto;
