@@ -915,11 +915,93 @@ code {
 }
 
 @media (max-width: 880px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .nav {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    justify-content: flex-start;
+  }
+
+  .nav a {
+    font-size: 0.85rem;
+  }
+
   .hero {
     grid-template-columns: 1fr;
-    padding-top: 40px;
+    gap: 32px;
+    padding: 36px 0 32px;
   }
+
+  .section {
+    padding: 40px 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .container {
+    width: 94%;
+  }
+
+  .brand {
+    font-size: 0.78rem;
+    gap: 8px;
+  }
+
   .nav {
-    display: none;
+    gap: 10px 14px;
+  }
+
+  .hero h1 {
+    font-size: 2rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .download-dropdown,
+  .download-dropdown .btn-dropdown,
+  .hero-actions > .btn-ghost {
+    width: 100%;
+  }
+
+  .dd-menu {
+    min-width: 0;
+    width: 100%;
+    left: 0;
+    right: 0;
+  }
+
+  .mode-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .command-bar,
+  .equicord-strip {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+
+  .command-bar .btn,
+  .equicord-strip .btn {
+    width: 100%;
+  }
+
+  .feature-grid,
+  .download-grid,
+  .contrib-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
