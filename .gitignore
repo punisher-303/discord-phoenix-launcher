@@ -1,0 +1,18 @@
+# Main branch / local project files (not part of gh-pages)
+/.env.example
+/.gitattributes
+/.github/
+/.gitignore.bak
+/Cargo.lock
+/Cargo.toml
+/LICENSE
+/README.md
+/build.rs
+/src/
+/assets/icon.ico
+/assets/icon.rc
+/target/
+/.freebuff/
+/.cloud-attachments/
+/update/
+*.old
