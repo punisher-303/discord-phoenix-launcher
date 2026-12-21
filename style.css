@@ -168,6 +168,45 @@ main,
   color: var(--accent);
 }
 
+.repo-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text) !important;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.repo-stats:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(255, 161, 61, 0.18);
+}
+
+.stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-item.star svg {
+  color: var(--accent);
+}
+
+.stat-item.fork svg {
+  color: var(--cyan);
+}
+
+.stat-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+
 /* Hero */
 .hero {
   display: grid;

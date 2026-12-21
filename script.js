@@ -142,6 +142,30 @@ async function loadLatestRelease() {
 
 loadLatestRelease();
 
+// Live GitHub stars and forks count
+async function loadRepoStats() {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return;
+
+    const repo = await res.json();
+    const stars = document.getElementById("gh-stars");
+    const forks = document.getElementById("gh-forks");
+    if (stars && typeof repo.stargazers_count === "number") {
+      stars.textContent = repo.stargazers_count.toLocaleString();
+    }
+    if (forks && typeof repo.forks_count === "number") {
+      forks.textContent = repo.forks_count.toLocaleString();
+    }
+  } catch {
+    // Keep placeholder dashes if the API is unreachable
+  }
+}
+
+loadRepoStats();
+
 // Trailing cursor glow (desktop pointers only)
 const glow = document.getElementById("cursor-glow");
 if (glow && window.matchMedia("(pointer: fine)").matches) {
