@@ -3813,18 +3813,26 @@ fn checksum_for_file(sums_text: &str, file_name: &str) -> Option<String> {
 
 /// Check the latest release and, when it is newer than this build, download
 /// and verify it into `<exe folder>/update/`. Progress and completion are
-/// reported through `emit`. Returns `Ok(())` when no update is available.
+/// reported through `emit`. Returns `Ok(true)` when an update was downloaded,
+/// `Ok(false)` when this build is already current.
 pub fn check_and_download_launcher_update(
     emit: &dyn Fn(UpdateEvent),
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    check_and_download_launcher_update_for(LAUNCHER_VERSION, emit)
+}
+
+fn check_and_download_launcher_update_for(
+    current_version: &str,
+    emit: &dyn Fn(UpdateEvent),
+) -> Result<bool, String> {
     let api = update_api_url();
     let repo = LAUNCHER_REPO;
     let text = fetch_manifest(&api)?;
     let release = parse_launcher_release(&text, launcher_asset_name(), repo)?;
-    let current = parse_dotted_version(LAUNCHER_VERSION);
+    let current = parse_dotted_version(current_version);
     let latest = parse_dotted_version(&release.version);
     if current.is_empty() || compare_versions(&latest, &current) != Ordering::Greater {
-        return Ok(());
+        return Ok(false);
     }
 
     emit(UpdateEvent::Downloading {
@@ -3876,7 +3884,7 @@ pub fn check_and_download_launcher_update(
     emit(UpdateEvent::Ready {
         version: release.version,
     });
-    Ok(())
+    Ok(true)
 }
 
 /// Replace the running launcher with the downloaded file and start it again.
@@ -3903,7 +3911,7 @@ pub fn apply_launcher_update_and_restart() -> Result<(), String> {
         let script = dir.join("update").join("apply-update.cmd");
         let pid = std::process::id();
         let body = format!(
-            "@echo off\r\nsetlocal\r\n:wait\r\ntasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul\r\nif not errorlevel 1 (\r\n  ping -n 2 127.0.0.1 >nul\r\n  goto wait\r\n)\r\nif exist \"{old}\" del /F /Q \"{old}\" >nul 2>&1\r\nmove /Y \"{cur}\" \"{old}\" >nul\r\nmove /Y \"{new}\" \"{cur}\" >nul\r\nif not exist \"{cur}\" if exist \"{old}\" move /Y \"{old}\" \"{cur}\" >nul\r\nstart \"\" \"{cur}\"\r\nexit /b\r\n",
+            "@echo off\r\nsetlocal\r\n:wait\r\n%SystemRoot%\\System32\\tasklist.exe /FI \"PID eq {pid}\" 2>nul | %SystemRoot%\\System32\\find.exe \"{pid}\" >nul\r\nif not errorlevel 1 (\r\n  ping -n 2 127.0.0.1 >nul\r\n  goto wait\r\n)\r\nif exist \"{old}\" del /F /Q \"{old}\" >nul 2>&1\r\nmove /Y \"{cur}\" \"{old}\" >nul\r\nmove /Y \"{new}\" \"{cur}\" >nul\r\nif not exist \"{cur}\" if exist \"{old}\" move /Y \"{old}\" \"{cur}\" >nul\r\nstart \"\" \"{cur}\"\r\nexit /b\r\n",
             pid = pid,
             old = old_path.display(),
             cur = exe.display(),

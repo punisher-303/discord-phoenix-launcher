@@ -872,12 +872,24 @@ impl PhoenixLauncherApp {
                 let emit_update = |ev: UpdateEvent| {
                     let _ = update_tx.send(Event::Update(ev));
                 };
-                if let Err(err) = backend::check_and_download_launcher_update(&emit_update) {
-                    let _ = update_tx.send(Event::Log(
-                        LogTag::Err,
-                        format!("Launcher update failed: {err}"),
-                    ));
-                    let _ = update_tx.send(Event::Update(UpdateEvent::Failed));
+                match backend::check_and_download_launcher_update(&emit_update) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        let _ = update_tx.send(Event::Log(
+                            LogTag::Info,
+                            format!(
+                                "Launcher is up to date (v{})",
+                                backend::LAUNCHER_VERSION
+                            ),
+                        ));
+                    }
+                    Err(err) => {
+                        let _ = update_tx.send(Event::Log(
+                            LogTag::Err,
+                            format!("Launcher update failed: {err}"),
+                        ));
+                        let _ = update_tx.send(Event::Update(UpdateEvent::Failed));
+                    }
                 }
             });
         }
