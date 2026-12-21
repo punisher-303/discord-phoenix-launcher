@@ -146,7 +146,7 @@ loadLatestRelease();
 async function loadRepoStats() {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}`, {
-      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store",
     });
     if (!res.ok) return;
 
@@ -160,7 +160,7 @@ async function loadRepoStats() {
       forks.textContent = repo.forks_count.toLocaleString();
     }
   } catch {
-    // Keep placeholder dashes if the API is unreachable
+    // Keep default 0 if the API is unreachable
   }
 }
 
