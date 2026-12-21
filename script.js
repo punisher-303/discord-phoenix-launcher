@@ -152,7 +152,7 @@ if (cursorGlow && window.matchMedia("(pointer: fine)").matches) {
     const dy = targetY - currentY;
     currentX += dx * 0.11;
     currentY += dy * 0.11;
-    cursorGlow.style.transform = `translate3d(${currentX - 260}px, ${currentY - 260}px, 0)`;
+    cursorGlow.style.transform = `translate3d(${currentX - 280}px, ${currentY - 280}px, 0)`;
 
     if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
       requestAnimationFrame(renderGlow);

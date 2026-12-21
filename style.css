@@ -63,26 +63,33 @@ body {
   position: fixed;
   top: 0;
   left: 0;
-  width: 520px;
-  height: 520px;
+  width: 560px;
+  height: 560px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(255, 161, 61, 0.20) 0%,
-    rgba(56, 189, 248, 0.10) 42%,
-    transparent 72%
+    rgba(255, 161, 61, 0.34) 0%,
+    rgba(255, 161, 61, 0.16) 28%,
+    rgba(56, 189, 248, 0.16) 52%,
+    transparent 74%
   );
-  filter: blur(55px);
+  filter: blur(48px);
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
   opacity: 0;
   transform: translate3d(-50%, -50%, 0);
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s ease;
   will-change: transform, opacity;
 }
 
 .cursor-glow.visible {
   opacity: 1;
+}
+
+main,
+.footer {
+  position: relative;
+  z-index: 1;
 }
 
 .container {
